@@ -74,8 +74,14 @@ test('other sites cannot disconnect or refresh', async () => {
   assert.match((await ask('/api/disconnect', { method: 'POST' })).headers.getSetCookie()[0], /Max-Age=0/);
 });
 test('a missing secret is reported without failing loudly', async () => {
-  assert.deepEqual(await (await ask('/api/health', {}, { HEVY_CLIENT_ID: 'x' })).json(), { ready: false });
-  assert.equal((await ask('/oauth/start', {}, {})).headers.get('Location'), '/#error');
+  assert.deepEqual(await (await ask('/api/health', {}, { HEVY_CLIENT_ID: 'x' })).json(), { ready: false, missing: ['HEVY_CLIENT_SECRET'] });
+  assert.equal((await ask('/oauth/start', {}, {})).headers.get('Location'), '/#setup');
+  assert.deepEqual(await (await ask('/api/health')).json(), { ready: true, missing: [] });
+});
+test('a space or line break pasted with the secret does no harm', async () => {
+  const hevy = new FakeHevy(); globalThis.fetch = hevy.fetch;
+  const pasted = { ...env, HEVY_CLIENT_SECRET: ' test-secret\n' }, a = await ask('/oauth/start', {}, pasted), state = jar(a).split('=')[1];
+  assert.equal((await ask(`/oauth/callback?code=good&state=${state}`, { cookie: jar(a) }, pasted)).headers.get('Location'), '/#load');
 });
 test('a changed cookie or another secret opens nothing', async () => {
   const s = await seal({ a: 1 }, 'one');
