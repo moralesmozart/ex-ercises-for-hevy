@@ -420,6 +420,7 @@ function clean() {
 const OOPS = {
   no: [['kettlebell', 'over'], 'No hard feelings', 'Nothing was connected and nothing was read. You can look around with sample data first.', 'Connect with Hevy', 'connect'],
   error: [['bike', 'nostalgic'], 'Hevy isn’t answering', 'It’s them, not you. Nothing in your log changed. Give it a minute and try again.', 'Try again', null],
+  setup: [['box', 'nostalgic'], 'We’re not ready yet', 'This one’s on us, not on Hevy. The app is missing a setting, so nobody can connect right now. You can look around with sample data.', 'Try again', 'connect'],
   ended: [['band', 'nostalgic'], 'We lost touch', 'Hevy says we’re not connected any more. Connect again and we’ll pick up where we left off.', 'Connect with Hevy', 'connect'],
   scope: [['box', 'nostalgic'], 'We can’t see your workouts', 'Hevy connected us, but without permission to read your workouts. Connect again and allow it.', 'Connect again', 'connect']
 };
@@ -429,7 +430,7 @@ function oops(k) {
 }
 
 // ---------- moving around
-const FLOW = { 'meet-1': () => meet(0), 'meet-2': () => meet(1), 'meet-3': () => meet(2), connect, load: () => load(), no: () => oops('no'), error: () => oops('error'), ended: () => oops('ended'), scope: () => oops('scope') };
+const FLOW = { 'meet-1': () => meet(0), 'meet-2': () => meet(1), 'meet-3': () => meet(2), connect, load: () => load(), no: () => oops('no'), error: () => oops('error'), setup: () => oops('setup'), ended: () => oops('ended'), scope: () => oops('scope') };
 const RESULT = { found, few, clean };
 $('trio').innerHTML = Object.entries(G).map(([k, v]) => `<button data-go="${k}"><span class="pt">${area(k, 120)}</span><b>${v.n}</b><span>${v.land}</span></button>`).join('');
 $('hello').onclick = e => { const b = e.target.closest('[data-go]'); if (!b) return; if (G[b.dataset.go] && !real()) useSample(); location.hash = me.connected && b.dataset.go === 'meet-1' ? 'still' : b.dataset.go; };

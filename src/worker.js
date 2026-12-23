@@ -18,8 +18,14 @@ const READS = {
   'user/info': []
 };
 
+// What the app can't work without. A stray space or line break from pasting is ignored.
+const NEEDS = ['HEVY_CLIENT_ID', 'HEVY_CLIENT_SECRET'];
+const settings = env => Object.fromEntries(NEEDS.map(k => [k, String(env[k] ?? '').trim()]));
+const missing = env => NEEDS.filter(k => !env[k]);
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, bindings) {
+    const env = settings(bindings);
     const url = new URL(request.url);
     try {
       return await route(request, env, url);
@@ -35,7 +41,7 @@ async function route(request, env, url) {
   if (method === 'GET') {
     if (pathname === '/oauth/start') return start(env, url);
     if (pathname === '/oauth/callback') return callback(request, env, url);
-    if (pathname === '/api/health') return json({ ready: !!(env.HEVY_CLIENT_ID && env.HEVY_CLIENT_SECRET) });
+    if (pathname === '/api/health') return json({ ready: !missing(env).length, missing: missing(env) });
     if (pathname === '/api/me') return me(await session(request, env));
     if (pathname.startsWith('/api/hevy/')) return read(request, env, url);
   }
@@ -50,9 +56,9 @@ async function route(request, env, url) {
 
 // ---------- signing in
 function start(env, url) {
-  if (!env.HEVY_CLIENT_ID || !env.HEVY_CLIENT_SECRET) {
-    console.error('HEVY_CLIENT_ID or HEVY_CLIENT_SECRET is missing');
-    return go('/#error');
+  if (missing(env).length) {
+    console.error('Not set up yet, missing', missing(env).join(', '));
+    return go('/#setup');
   }
   const state = crypto.randomUUID() + crypto.randomUUID();
   const to = new URL('/oauth/authorize', HEVY_SITE);

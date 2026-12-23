@@ -38,6 +38,6 @@ npm run fake    # the whole app with an invented lifter, no Hevy account needed
 
 It deploys to Cloudflare Workers with `npx wrangler deploy`. The Worker must be called `app`, because that is part of the address registered with Hevy.
 
-It needs one secret, `HEVY_CLIENT_SECRET`, added in Cloudflare under the Worker's Settings, Variables and Secrets. Never put it in this repository. Replacing it signs everyone out. `/api/health` answers `{"ready":true}` once it is set.
+It needs one secret, `HEVY_CLIENT_SECRET`, added in Cloudflare under the Worker's Settings, Variables and Secrets. Never put it in this repository. Replacing it signs everyone out. `/api/health` says whether the app is ready, and names any setting that is missing.
 
 The Inter font in `public/fonts` is under the SIL Open Font License.
