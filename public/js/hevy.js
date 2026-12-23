@@ -57,7 +57,7 @@ async function get(path, query, signal) {
 export function saved(id) {
   try {
     const h = JSON.parse(localStorage.getItem(KEEP));
-    return h?.v === 1 && h.id === id ? h : null;
+    return h?.v === 2 && h.id === id ? h : null;
   } catch { return null; }
 }
 function store(h) { try { localStorage.setItem(KEEP, JSON.stringify(h)); } catch { /* full or blocked: read it again next time */ } }
@@ -70,7 +70,7 @@ export function compact(w, names) {
     id: w.id, title: w.title || '', start, mins: Math.max(0, Math.round((end - start) / 6e4)) || 0,
     ex: (w.exercises || []).map(e => {
       names[e.exercise_template_id] = e.title;
-      return { t: e.exercise_template_id, s: (e.sets || []).map(s => [s.type, num(s.weight_kg), num(s.reps)]) };
+      return { t: e.exercise_template_id, s: (e.sets || []).map(s => [s.type, num(s.weight_kg), num(s.reps), ...(num(s.rpe) ? [s.rpe] : [])]) };
     })
   };
 }
@@ -124,7 +124,7 @@ export async function history({ signal, onProgress = () => {} } = {}) {
     optional(get('user/info', {}, signal))
   ]);
   const templates = list ? Object.fromEntries(list.filter(t => names[t.id]).map(t => [t.id, [t.type, t.equipment, t.primary_muscle_group]])) : known;
-  const h = { v: 1, id, synced: began - 10 * 6e4, unit: user?.data?.weight_unit === 'lbs' ? 'lbs' : user ? 'kg' : old?.unit || 'kg', names, templates, workouts };
+  const h = { v: 2, id, synced: began - 10 * 6e4, unit: user?.data?.weight_unit === 'lbs' ? 'lbs' : user ? 'kg' : old?.unit || 'kg', names, templates, workouts };
   store(h);
   return h;
 }

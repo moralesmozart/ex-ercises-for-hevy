@@ -1,6 +1,6 @@
 // Ex-ercises: the screens and the chats.
 import { analyse, RULES } from './rules.js';
-import { exChat, stillChat } from './copy.js';
+import { exChat, stillChat, rutChat, trainingChat } from './copy.js';
 import { history, whoami, saved, disconnect, forget } from './hevy.js';
 import * as sample from './sample.js';
 import { esc, day, shortDay, month, list, plural, inUnit, lighter } from './format.js';
@@ -26,12 +26,16 @@ function useHistory(h) {
   mode = 'hevy'; remember.set('ex-mode', mode); unit = h.unit;
   openAnswers();
   findings = analyse(h);
-  chats = [...findings.still.map(f => stillChat(f, unit)), ...findings.exes.map(f => {
-    const { id } = exChat(f, unit), a = answers[id];
-    // A snooze lasts a month, then they try again.
+  // A snooze lasts a month, then they try again.
+  const wake = make => {
+    const { id } = make(), a = answers[id];
     if (a?.end === 'stay' && Date.now() - a.at > SNOOZE_DAYS * DAY) answers[id] = { snoozed: a.at };
-    return exChat(f, unit, answers[id]);
-  })];
+    return make(answers[id]);
+  };
+  const exes = findings.exes.map(f => wake(a => exChat(f, unit, a)));
+  // An ex that works the same muscles could freshen up a stuck training.
+  const invite = f => { const m = new Set(f.items.map(i => i.muscle).filter(Boolean)); return exes.find(x => m.has(x.mg)); };
+  chats = [...findings.still.map(f => f.kind === 'rut' ? wake(a => rutChat(f, unit, a)) : f.kind === 'training' ? wake(a => trainingChat(f, unit, a, invite(f))) : stillChat(f, unit)), ...exes];
   save();
 }
 
@@ -43,23 +47,24 @@ const topKg = x => Math.max(0, ...x.rows.filter((_, i) => x.kind === undefined |
 const weeksAgo = d => Math.floor((today() - d) / (7 * DAY));
 function moodOf(x) {
   const s = get(x.id);
+  if (x.rut) return { try: 'hopeful', fine: 'happy' }[s.end] || 'over';
   if (x.g === 'still') return !s.end ? 'annoyed' : s.pick === 2 ? 'over' : 'happy';
   return s.end === 'back' ? 'happy' : s.end ? 'over' : x.t % 2 ? 'hurt' : 'nostalgic';
 }
 const who = (x, size) => x.g === 'set' ? `<span class="face" style="width:${size}px;height:${size}px">${sample.friends[x.a]}</span>`
-  : av(x, moodOf(x), size, x.g === 'ex' ? x.w[0] : topKg(x), x.g === 'ex' && get(x.id).end !== 'back' ? weeksAgo(x.last) : 0);
+  : av(x.look || x, moodOf(x), size, x.rut ? x.kg : x.g === 'ex' ? x.w[0] : topKg(x), x.g === 'ex' && get(x.id).end !== 'back' ? weeksAgo(x.last) : 0);
 
 // ---------- the three areas
 const G = {
-  still: { n: 'Still together', h: 'Still together, but annoyed', p: 'You left a number blank, or typed one that looks wrong.', land: 'The ones you still see. They noticed a blank box, or a 180 kg bicep curl.',
-    i: () => `<p>You get a message when a set is saved with a <b>blank</b> weight or reps, or with an <b>odd number</b>${real() ? `, in the last ${RULES.stillDays} days` : ''}.</p><p>Odd means more than 30% stronger than your best from the last ${RULES.oddLookback} sessions, and at least ${unit === 'lbs' ? '11 lbs' : '5 kg'} heavier. Reps count too, so a heavy set of two isn’t treated as a typo.</p><p class="small">Bodyweight exercises are meant to have no weight, so they stay quiet.</p>` },
+  still: { n: 'Still together', h: 'Still together, but annoyed', p: 'A number is missing or looks wrong, or you two are stuck in a rut.', land: 'The ones you still see. They noticed a blank box, a 180 kg bicep curl, or two months at the same weight.',
+    i: () => `<p>You get a message when a set is saved with a <b>blank</b> weight or reps, or with an <b>odd number</b>${real() ? `, in the last ${RULES.stillDays} days` : ''}.</p><p>Odd means more than 30% stronger than your best from the last ${RULES.oddLookback} sessions, and at least ${unit === 'lbs' ? '11 lbs' : '5 kg'} heavier. Reps count too, so a heavy set of two isn’t treated as a typo.</p><p>You’re in a <b>rut</b> when an exercise stays at the same weight for ${RULES.rutSessions} sessions and six weeks, or a whole training repeats for six weeks with most weights standing still. More reps, more sets or less effort count as getting further. So does your own pace: if you usually move up slowly, we wait longer.</p><p class="small">Your log shows what happened, not why. Keeping things the same on purpose is fine: tell them, and they’ll stop asking. Bodyweight exercises have no weight to compare, so they stay quiet.</p>` },
   ex: { n: 'Exes', h: 'Exes', p: 'Exercises that slipped out of your training.', land: 'The ones you stopped doing. Bring them back into a new training, or snooze them.',
     i: () => `<p>An exercise becomes an ex after <b>${RULES.exTrainings} trainings without it</b>, if that is also three times longer than your usual gap.</p><p>We count trainings, not weeks, so a holiday never ends a relationship.</p><p class="small">Your log shows when you stopped, not why. If it was an injury, snooze them.</p>` },
   set: { n: 'Set-ups', h: 'Set-ups', p: 'Friends who think you’d be great with their workout.', land: 'A friend sends you their workout. Swap in your numbers and it’s yours.',
     i: () => '<p>A set-up is one workout that a friend chose to share with you.</p><p>You change the numbers and check them before anything is added to your Hevy.</p><p class="small">For now, set-ups only work with sample data.</p>' }
 };
 const by = i => chats.find(x => x.id === i), of = g => chats.filter(x => x.g === g);
-const open1 = g => of(g).filter(x => { const s = get(x.id); return !s.end || (g === 'still' && s.pick !== 2 && !s.fixed); }).length;
+const open1 = g => of(g).filter(x => { const s = get(x.id); return !s.end || (g === 'still' && !x.rut && s.pick !== 2 && !s.fixed); }).length;
 
 // ---------- small pieces
 let cur = null, tab = 'still', run = 0, seen = 0;
@@ -84,6 +89,8 @@ const amount = w => w[0] == null ? (w[1] ? `${w[1]} reps` : '') : `${inUnit(w[0]
 function card(x) {
   if (x.g === 'set') return `<div class="row">${who(x, 40)}<span><b>${esc(x.who)}</b><br><span class="small">${day(x.day, 1)}</span></span></div><p>${esc(x.note)}</p><div class="st">${stats(x.len, x.ex.reduce((s, e) => s + e.s * e.t[0] * e.t[1], 0), x.ex.reduce((a, e) => a + e.s, 0))}</div><ul>${x.ex.map(e => `<li>${av(e, 'hopeful', 38, e.t[0])}<span>${e.s} sets ${esc(e.n)}</span></li>`).join('')}</ul>`;
   if (x.g === 'ex') return `<div class="row">${who(x, 44)}<b class="nm">${esc(x.n)}</b></div><div class="st"><span>Together<b>${plural(x.s, 'time')}</b></span><span>Last seen<b>${shortDay(x.last)}</b></span><span>Without you<b>${x.t} trainings</b></span></div>`;
+  if (x.items) return `<div class="row">${who(x, 44)}<b class="nm">${esc(x.n)}</b></div><div class="tb mini"><div class="hd"><span></span><span>${unit}</span><span>Moving</span></div>${x.items.map(i => `<div class="it"><span>${esc(i.name)}</span><span>${inUnit(i.kg, unit) ?? '–'}</span>${i.stuck ? '<i>No</i>' : `<span>${i.stuck == null ? '–' : 'Yes'}</span>`}</div>`).join('')}</div>`;
+  if (x.rut) return `<div class="row">${who(x, 44)}<b class="nm">${esc(x.n)}</b></div><div class="tb mini"><div class="hd"><span>Day</span><span>${unit}</span><span>Reps</span></div>${x.recent.map(s => { const kg = Math.max(...s.rows.map(r => r[0])); return `<div class="it"><span>${shortDay(s.start)}</span><span>${inUnit(kg, unit)}</span><span>${s.rows.filter(r => r[0] === kg).map(r => r[1]).join(', ')}</span></div>`; }).join('')}</div>`;
   const wrong = x.f === 'kg' ? 0 : 1;
   const cell = (v, i, c) => x.bad.includes(i + 1) && c === wrong ? `<i>${v ? v : '?'}</i>` : `<span>${v ?? '–'}</span>`;
   return `<div class="row">${who(x, 44)}<b class="nm">${esc(x.n)}</b></div><div class="tb mini"><div class="hd"><span>Set</span><span>${unit}</span><span>Reps</span></div>${x.rows.map((r, i) => `<div><span class="n">${i + 1}</span>${cell(inUnit(r[0], unit), i, 0)}${cell(r[1], i, 1)}</div>`).join('')}</div>`;
@@ -93,7 +100,8 @@ const same = a => a.every(v => v === a[0]) ? a[0] : a.join(', '), units = x => x
 function lines(x) {
   const s = get(x.id), L = x.open.map(t => [t]);
   L.splice(x.g === 'still' ? 2 : 1, 0, [card(x), 2]);
-  if (x.g === 'still' && s.end) L.push(...(s.pick === 2 ? [[x.keep, 1], [x.no]] : [[s.pick ? `It was ${same(s.vals)} ${units(x)}` : x.q0, 1], [s.pick ? `${same(s.vals)} ${units(x)}. Thank you. Was that so hard?` : x.yes]]));
+  if (x.rut && s.end) L.push(...{ try: () => [[x.ways[s.how].t, 1], [x.ways[s.how].r]], fine: () => [['It’s on purpose. I like it this way.', 1], [x.fine]], stay: () => [['Ask me in a month.', 1], [x.stay]] }[s.end]());
+  else if (x.g === 'still' && s.end) L.push(...(s.pick === 2 ? [[x.keep, 1], [x.no]] : [[s.pick ? `It was ${same(s.vals)} ${units(x)}` : x.q0, 1], [s.pick ? `${same(s.vals)} ${units(x)}. Thank you. Was that so hard?` : x.yes]]));
   if (x.g === 'ex') {
     x.ask.slice(0, s.ex || 0).forEach(([a, b]) => L.push([a, 1], [b]));
     if (s.end) L.push([s.end === 'back' ? 'Come back. You’re in my new training.' : 'Not now. Snooze.', 1], [x[s.end]]);
@@ -104,10 +112,11 @@ function lines(x) {
 function label(x) {
   const s = get(x.id);
   if (!s.end) return '';
+  if (x.rut) return { try: 'Trying something new', fine: 'On purpose', stay: 'Snoozed' }[s.end];
   if (x.g === 'still') return s.pick === 2 ? (x.kind && x.kind !== 'blank' ? 'Left as it is' : 'Left blank') : s.fixed ? 'Fixed' : 'Ready to fix';
   return x.g === 'ex' ? (s.end === 'back' ? 'In your new training' : 'Snoozed') : ['Added to your log', 'Saved as a routine', 'Ignored'][s.pick];
 }
-const hint = x => x.g === 'still' ? (x.kind && x.kind !== 'blank' ? 'Odd number' : `Missing ${x.f === 'kg' ? 'weight' : 'reps'}`) : x.g === 'ex' ? `${x.t} trainings ago` : x.via;
+const hint = x => x.rut ? x.hint : x.g === 'still' ? (x.kind && x.kind !== 'blank' ? 'Odd number' : `Missing ${x.f === 'kg' ? 'weight' : 'reps'}`) : x.g === 'ex' ? `${x.t} trainings ago` : x.via;
 
 // ---------- the list
 const FIRST = 12;
@@ -187,7 +196,7 @@ function openChat(i) {
   cur = i; run++; s.read = 1; save();
   $('app').classList.add('open');
   $('cf').innerHTML = who(x, 42); $('cn').textContent = x.n;
-  $('cs').textContent = { still: 'Annoyed with you', ex: `Last seen ${shortDay(x.last)}`, set: x.via }[x.g];
+  $('cs').textContent = x.rut ? 'Stuck in a rut' : { still: 'Annoyed with you', ex: `Last seen ${shortDay(x.last)}`, set: x.via }[x.g];
   $('reply').innerHTML = ''; $('log').innerHTML = `<div class="day">${x.g === 'ex' ? `${day(x.first, 1)} to ${day(x.last, 1)}` : day(x.day, 1)}</div>`;
   if (first) { play(x, 0); return; }
   lines(x).forEach(([t, k]) => bubble(t, k));
@@ -196,6 +205,7 @@ function openChat(i) {
 }
 function redo(x) {
   const s = get(x.id);
+  if (s.invited) { answers[s.invited] = { read: 1 }; answers._saved = 0; delete answers._nums; }
   if (s.end === 'back') { answers._saved = 0; delete answers._nums; }
   answers[x.id] = { read: 1, ex: s.ex, snoozed: s.snoozed }; save(); openChat(x.id);
 }
@@ -204,7 +214,11 @@ function replies(x) {
   const two = (a, b, go) => `<div class="two"><button class="btn" id="${a[0]}">${a[1]}</button><button class="btn ${go ? 'go' : ''}" id="${b[0]}">${b[1]}</button></div>`;
   const show = (html, on) => { R.innerHTML = html; for (const k in on) $(k).onclick = on[k]; };
   const again = () => redo(x), tell = () => share(x);
-  if (x.g === 'still') {
+  if (x.rut) {
+    if (!s.end) show(`<button class="btn go" id="a">Let’s try something</button>${two(['b', 'It’s on purpose'], ['c', 'Ask me in a month'])}`, { a: () => shake(x), b: () => change(x, s => { s.end = 'fine'; }), c: () => change(x, s => { s.end = 'stay'; s.at = Date.now(); }) });
+    else if (s.end === 'try') show(two(['u', 'Change my mind'], s.invited ? ['f', 'See new training'] : ['cp', 'Copy the plan'], 1), { u: again, ...(s.invited ? { f: () => { location.hash = 'ex'; } } : { cp: () => copy(x.ways[s.how].plan, 'Copied. Go on, surprise them.') }) });
+    else show(two(['u', 'Change my mind'], ['sh', 'Share this chat'], 1), { u: again, sh: tell });
+  } else if (x.g === 'still') {
     const keep = () => change(x, s => { s.pick = 2; s.end = 1; });
     if (!s.end && !x.q0) show(`<button class="btn go" id="b">I know what it was</button><button class="btn" id="c">${esc(x.keep)}</button>`, { b: () => other(x), c: keep });
     else if (!s.end) show(`<button class="btn go" id="a">${esc(x.q0)}</button>${two(['b', 'Another number'], ['c', esc(x.keep)])}`, { a: () => change(x, s => { s.pick = 0; s.vals = x.bad.map(() => x.was); s.end = 1; }), b: () => other(x), c: keep });
@@ -225,6 +239,21 @@ function replies(x) {
   down();
 }
 
+// ---------- still together: get out of a rut
+function shake(x) {
+  sheet(`<h3>What shall we try?</h3><div class="ways">${x.ways.map((w, i) => `<button class="btn" data-w="${i}"><b>${esc(w.t)}</b><span>${esc(w.d)}</span></button>`).join('')}</div><p class="small">Pick whatever feels right, or nothing. If you’re tired, hurt or resting on purpose, staying put is a good answer.</p><div class="btns"><button class="btn" id="n">Not today</button></div>`, { n: shut });
+  $('sheet').querySelectorAll('[data-w]').forEach(b => {
+    b.onclick = () => {
+      const how = +b.dataset.w, ex = x.ways[how].invite;
+      shut();
+      change(x, s => {
+        s.end = 'try'; s.how = how;
+        // Someone already in the new training stays there if this is undone.
+        if (ex && by(ex) && get(ex).end !== 'back') { s.invited = ex; Object.assign(get(ex), { end: 'back', read: 1 }); answers._saved = 0; delete answers._nums; }
+      });
+    };
+  });
+}
 // ---------- still together: correct a number
 function other(x) {
   const kg = x.f === 'kg';
@@ -308,7 +337,7 @@ function sure(x, k, nums) {
 $('info').onclick = () => {
   const x = by(cur), g = G[x.g], set = x.g === 'set';
   const f = x.g === 'ex' ? [['First session', day(x.first, 1)], ['Last session', day(x.last, 1)], ['Sessions together', x.s], ...(amount(x.w) ? [['Best set that day', amount(x.w)]] : []), ['Trainings without it', x.t]]
-    : set ? [['Trained', day(x.day)], ['Length', x.len + ' min'], ...x.ex.map(e => [e.n, `${e.s} sets, ${e.t[0]} kg × ${e.t[1]}`])] : [['Workout', day(x.day, 1)], ...x.facts];
+    : set ? [['Trained', day(x.day)], ['Length', x.len + ' min'], ...x.ex.map(e => [e.n, `${e.s} sets, ${e.t[0]} kg × ${e.t[1]}`])] : x.rut ? x.facts : [['Workout', day(x.day, 1)], ...x.facts];
   sheet(`<h3>${set ? `What ${esc(x.who)} sent` : 'The receipts'}</h3><dl>${f.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl><p class="small">${set ? `${esc(x.who)} chose to share this one workout. You can’t see the rest of their log here, and they can’t see yours.` : 'The numbers come from the log. The feelings are ours.'}</p>${btns('Got it', set ? '' : 'Why am I seeing this?')}`, { y: shut, n: () => sheet(`<h3>${g.n}</h3>${g.i()}${btns('Got it')}`, { y: shut }) });
 };
 async function copy(t, done) { try { await navigator.clipboard.writeText(t); toast(done); } catch { toast('Copying is blocked in this window'); } }
@@ -405,7 +434,7 @@ function trouble(e) {
 }
 
 function found() {
-  const { still, exes, total, first } = findings, two = [[still.length, 'annoyed'], [exes.length, exes.length === 1 ? 'ex' : 'exes']];
+  const { still, exes, total, first } = findings, two = [[still.length, still.every(f => f.kind === 'rut' || f.kind === 'training') ? 'in a rut' : 'annoyed'], [exes.length, exes.length === 1 ? 'ex' : 'exes']];
   flow(empty + empty + empty, `<div class="trio3">${CAST('legpress', still.length ? 'annoyed' : 'happy', 116)}${CAST('bench', exes.length ? 'hurt' : 'happy', 116, exes.length ? 40 : 0)}</div><h1>We need to talk</h1><p>${plural(total, 'workout')}, going back to ${day(first, 1)}. Here’s who’s been waiting.</p><div class="tally two">${two.map(([n, t]) => `<span><b>${n}</b>${t}</span>`).join('')}</div>`, '<button class="btn go" id="gg">Open your chats</button>', { gg: to(still.length ? 'still' : 'ex') });
 }
 function few() {
@@ -415,7 +444,7 @@ function few() {
 const COUPLE = ['You two are disgusting.', 'Finishes your sentences.', 'Has a drawer at your place.'];
 function clean() {
   const C = findings.couples.map(c => ({ ...c, n: c.name, eq: c.equipment, mg: c.muscle }));
-  flow(backB + empty + empty, `<div class="trio3">${C.map(c => av(c, 'happy', 104)).join('')}</div><h1>Nobody is mad at you</h1><p>${plural(findings.total, 'workout')}, no recent blanks, no odd numbers, no exes. Who hurt you into being this organised?</p><h2 class="cph">Your happiest couples</h2><ul class="cpl">${C.map((c, i) => `<li>${av(c, 'happy', 46)}<span><b>${esc(c.n)}</b><span class="small">${COUPLE[i]}</span></span><span class="tm">${plural(c.sessions, 'time')}</span></li>`).join('')}</ul>`, '<button class="btn go" id="a1">See the drama with sample data</button>', { fbk: to('home'), a1: toSample });
+  flow(backB + empty + empty, `<div class="trio3">${C.map(c => av(c, 'happy', 104)).join('')}</div><h1>Nobody is mad at you</h1><p>${plural(findings.total, 'workout')}, no recent blanks, no odd numbers, nobody stuck, no exes. Who hurt you into being this organised?</p><h2 class="cph">Your happiest couples</h2><ul class="cpl">${C.map((c, i) => `<li>${av(c, 'happy', 46)}<span><b>${esc(c.n)}</b><span class="small">${COUPLE[i]}</span></span><span class="tm">${plural(c.sessions, 'time')}</span></li>`).join('')}</ul>`, '<button class="btn go" id="a1">See the drama with sample data</button>', { fbk: to('home'), a1: toSample });
 }
 const OOPS = {
   no: [['kettlebell', 'over'], 'No hard feelings', 'Nothing was connected and nothing was read. You can look around with sample data first.', 'Connect with Hevy', 'connect'],

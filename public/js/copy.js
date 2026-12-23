@@ -88,4 +88,46 @@ export function stillChat(f, unit) {
   }
   return x;
 }
+
+// ---------- still together, but in a rut. The log shows what happened, not why, so they ask instead of judging.
+export function rutChat(f, unit, answer) {
+  const w = `${inUnit(f.kg, unit)} ${unit}`, top = f.rows.filter(r => r[0] === f.kg), reps = Math.max(...top.map(r => r[1])), sets = f.rows.length;
+  const hand = ['dumbbell', 'kettlebell'].includes(ExAvatars.cast({ title: f.name, equipment: f.equipment, primary_muscle_group: f.muscle }).id);
+  const more = `${+(inUnit(f.kg, unit) + (unit === 'lbs' ? 5 : hand ? 2 : 2.5)).toFixed(1)} ${unit}`, fewer = Math.max(1, reps - 2);
+  const first = pick([
+    [`We need to talk about us. It’s always ${w}.`, `${f.n} sessions. Same weight, same reps. We’ve become that couple at the restaurant who don’t speak.`],
+    [`${w} again? You always order the same thing.`, `${f.n} sessions in a row. I’m not complaining. I’m describing.`],
+    ['I love our routine. I do.', `But it’s been ${w} for ${span(f.since, f.start)}, and I’ve started finishing your sets for you.`]
+  ], f.t);
+  return {
+    id: `ru-${f.t}-${f.kg}`, g: 'still', rut: 1, n: f.name, eq: f.equipment, mg: f.muscle, day: f.start, kg: f.kg, recent: f.recent, count: f.n,
+    open: [answer?.snoozed ? `You asked for time on ${day(answer.snoozed)}. It’s still ${w}.` : first[0], first[1], pick(['Are we happy, or are we just used to each other?', 'Is this what you want, or is it just what’s on the bar?', 'Shall we try something? Anything. A Tuesday, even.'], f.name)],
+    hint: `Same weight, ${f.n} sessions`,
+    facts: [['Same weight since', day(f.since, 1)], ['Sessions', f.n], ['Weight', w], ['Most reps last time', reps]],
+    ways: [
+      { t: 'One more rep in each set', d: `${w} × ${reps + 1}`, r: 'One rep. That’s all I ever wanted. Well. It’s a start.', plan: `${f.name}: ${plural(sets, 'set')}, ${w} × ${reps + 1}` },
+      { t: 'A little more weight, fewer reps', d: `${more} × ${fewer}`, r: `${more}? I need to sit down. I need YOU to not sit down.`, plan: `${f.name}: ${plural(sets, 'set')}, ${more} × ${fewer}` },
+      { t: 'One extra set', d: `${plural(sets + 1, 'set')}, ${w} × ${reps}`, r: 'Extra time together? And I didn’t even have to ask. I asked a lot.', plan: `${f.name}: ${plural(sets + 1, 'set')}, ${w} × ${reps}` }
+    ],
+    fine: 'Comfortable. OK. I can live with comfortable. I’ll stop asking.', stay: 'Take your time. I’ll be here. At the same weight.'
+  };
+}
+export function trainingChat(f, unit, answer, ex) {
+  const stuck = f.items.filter(i => i.stuck), lead = stuck[0], last = stuck.at(-1), n = f.title || 'Your training', time = span(f.since, f.start);
+  const key = [...f.items.map(i => i.t).join()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+  return {
+    id: `tr-${key}`, g: 'still', rut: 1, n, look: { n: lead.name, eq: lead.equipment, mg: lead.muscle }, day: f.start, kg: lead.kg, items: f.items, count: f.n,
+    open: [answer?.snoozed ? `You asked for time on ${day(answer.snoozed)}. We’re still doing the same thing.` : 'Hi. It’s all of us. We had a meeting.',
+      `${f.n} times in ${time}, and it’s the same ${f.items.length} exercises. ${lead.name} knows what you’re going to do before you do.`,
+      f.stuck === f.weighted ? 'None of the weights are moving either. Are we OK?' : `${f.stuck} of the ${f.weighted} weights aren’t moving either. Are we OK?`],
+    hint: `Same training, ${f.n} times`,
+    facts: [['Same training since', day(f.since, 1)], ['Times', f.n], ['Exercises', f.items.length], ['Weights standing still', `${f.stuck} of ${f.weighted}`]],
+    ways: [
+      ...(ex ? [{ t: `Invite ${ex.n} back`, d: `Your ex. ${plural(ex.s, 'session')} together`, r: `${ex.n}. Your EX. In OUR training. No, it’s fine. We’ll be civil.`, invite: ex.id, plan: `${n}: bring back ${ex.n}` }] : []),
+      { t: 'One more rep in every set', d: 'Same weights, a little further', r: 'One rep each. We voted. It was close.', plan: `${n}: same weights, one more rep in every set` },
+      ...(last !== lead ? [{ t: `Start with ${last.name}`, d: 'Do it first, while you’re fresh', r: `${last.name} is going FIRST? They’ve never been first. They’re crying.`, plan: `${n}: start with ${last.name}` }] : [])
+    ],
+    fine: 'So it’s a plan, not a rut. Respect. We’ll stop holding meetings.', stay: 'Meeting adjourned. Same time next month.'
+  };
+}
 const lastTime = (l, unit) => { const r = l.rows.find(r => r[1] > 0) || l.rows[0]; return [r[0] ? `${inUnit(r[0], unit)} ${unit}` : '', r[1] ? `${r[1]} reps` : ''].filter(Boolean).join(' × ') || day(l.start); };

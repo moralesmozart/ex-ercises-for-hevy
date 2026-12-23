@@ -2,7 +2,7 @@
 
 Every exercise you stopped doing is an ex. Connect your [Hevy](https://www.hevyapp.com) log and your equipment starts texting you.
 
-- **Still together:** exercises you still do, annoyed about a blank box or a 180 kg bicep curl.
+- **Still together:** exercises you still do, annoyed about a blank box, a 180 kg bicep curl, or two months at the same weight.
 - **Exes:** exercises that slipped out of your training. Bring them back, or snooze them for a month.
 - **Set-ups:** a friend's workout that becomes yours. Sample data only for now.
 
