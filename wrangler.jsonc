@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The name is part of the web address registered with Hevy: app.ex-ercises-for-hevy.workers.dev
+  "name": "app",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/oauth/*", "/api/*"]
+  },
+  "vars": {
+    // Public by design. The matching secret, HEVY_CLIENT_SECRET, lives only in Cloudflare.
+    "HEVY_CLIENT_ID": "36af40ede3470c6272ea036e53a2489c"
+  }
+}

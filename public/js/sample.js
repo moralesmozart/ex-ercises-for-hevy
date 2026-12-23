@@ -1,0 +1,53 @@
+// Made-up training data, for looking around without a Hevy account.
+export const TODAY = Date.parse('2026-12-23T12:00');
+const D = s => Date.parse(s + 'T12:00');
+const EQ = { 'Bicep Curl': 'dumbbell', 'Hammer Curl': 'dumbbell', 'Overhead Press': 'barbell', 'Barbell Row': 'barbell', 'Romanian Deadlift': 'barbell', 'Hip Thrust': 'barbell' };
+
+const still = [
+  { id: 'leg-press', n: 'Leg Press', day: '2026-12-17', f: 'reps', was: 10, bad: [1, 2, 3], rows: [[120, null], [120, null], [120, null]],
+    open: ['Not to start drama, but it’s about 17 December.', '3 sets. 120 kg. Very impressive.', 'And the reps box is EMPTY. Did we do ten? One? Did I imagine it?'],
+    q0: '10 reps, like last time', yes: 'I knew it. I just wanted to hear you say it.', keep: 'I don’t remember', no: 'Then leave it blank. I’d rather have a gap than a lie.', facts: [['Time before', '120 kg × 10'], ['What’s wrong', '3 sets have no reps']] },
+  { id: 'bicep-curl', n: 'Bicep Curl', day: '2026-12-16', f: 'kg', kind: 'zero', was: 18, bad: [2], rows: [[18, 10], [180, 10], [18, 9]],
+    open: ['Hey. Quick one about Wednesday.', 'Set 1, 18 kg. Set 3, 18 kg. Lovely.', 'Set 2, ONE HUNDRED AND EIGHTY. Do I need to call someone?'],
+    q0: '18 kg, I added a zero', yes: 'Oh thank god. I was planning your statue.', keep: 'It really was 180 kg', no: 'Then I’m sorry I doubted you. Also, I’m scared of you.', facts: [['Usual weight', '18 kg'], ['Best in 10 sessions', '18 kg × 12'], ['What’s wrong', 'Set 2 is 10 times heavier']] },
+  { id: 'lat-pulldown', n: 'Lat Pulldown', day: '2026-12-14', f: 'kg', was: 45, bad: [1, 2, 3], rows: [[null, 10], [null, 10], [null, 10]],
+    open: ['So. Monday the 14th.', 'You did 10 reps of… what, exactly?', 'You wrote down every single rep. And no weight. Three times.'],
+    q0: '45 kg, like last time', yes: 'See? That took you two seconds.', keep: 'I don’t remember', no: 'Then leave it blank. I’d rather have a gap than a lie.', facts: [['Time before', '45 kg × 10'], ['What’s wrong', '3 sets have no weight']] }
+];
+const exes = [
+  { id: 'ab-wheel', n: 'Ab Wheel', first: '2026-09-02', last: '2026-09-23', s: 4, t: 41, w: [null, 12], gap: '3 weeks',
+    open: ['We rolled out together four times. And then nothing.', 'You snoozed me on 24 November. I’ve been lying flat on the floor since.'],
+    ask: [['It hurt to laugh for days', 'That’s called chemistry.'], ['We moved too fast', 'We moved 60 centimetres.']], back: 'Rolling over right now.', stay: 'Fine. I’ll just go round in circles.' },
+  { id: 'face-pull', n: 'Face Pull', first: '2026-02-05', last: '2026-08-20', s: 22, t: 54, w: [25, 15], gap: '6 months',
+    open: ['no pressure, just checking in', '22 sessions, and I was always the last thing on your list.'],
+    ask: [['You were always so kind to me', 'Kind AND good for your shoulders. But go off.'], ['I forgot you existed', 'That is the most honest thing you’ve said since 20 August.']], back: 'Two or three sets at the end. That’s all I ever asked.', stay: 'ok! no worries! (I have some worries)' },
+  { id: 'overhead-press', n: 'Overhead Press', first: '2025-12-05', last: '2026-07-31', s: 27, t: 63, w: [50, 5], gap: '8 months',
+    open: ['We got stuck at 50 kg. Every couple gets stuck.', '27 times I held you up. Well. You held me up. Then August came.'],
+    ask: [['We wanted different things', 'You wanted 52.5. I also wanted 52.5!!'], ['I needed space', 'There is nothing BUT space above your head.']], back: '40 kg first. Baby steps.', stay: 'I’ll be on the top shelf, if you can still reach it.' },
+  { id: 'barbell-row', n: 'Barbell Row', first: '2025-11-03', last: '2026-06-08', s: 31, t: 88, w: [80, 6], gap: '7 months',
+    open: ['I saw you with Chest-Supported Row.', '31 sessions. 80 kg for 6. I had your back, literally. And you left me for someone with a pillow.'],
+    ask: [['They support me', 'SUPPORT you? I made you strong enough to not need it.'], ['We grew apart', 'You grew. Because of me. You’re welcome.']], back: 'We can start lighter. I won’t tell anyone.', stay: 'Then stand up straight when you walk past me.' },
+  { id: 'split-squat', n: 'Bulgarian Split Squat', first: '2026-01-19', last: '2026-03-16', s: 9, t: 126, w: [20, 8], gap: '2 months',
+    open: ['hey stranger', 'Nine Mondays in a row. Then 16 March happened. I waited by the bench.'],
+    ask: [['It’s not you, it’s my legs', 'I KNOW it’s your legs. That was the whole point of us.'], ['I met someone. Leg Press.', 'The one who lets you SIT DOWN?']], back: 'Same bench. Bring water, and possibly a chair.', stay: 'Fine. But the stairs will always remind you of me.' }
+];
+const setups = [
+  { id: 'john-legs', n: 'John’s leg day', who: 'John', via: 'John tagged you', a: 'john', day: '2026-12-19', len: 64, note: 'Leg day with @you. Never again.',
+    ex: [{ n: 'Leg Press', s: 3, t: [140, 10], me: [120, 10] }, { n: 'Romanian Deadlift', s: 3, t: [70, 8], me: [55, 8] }, { n: 'Hip Thrust', s: 3, t: [90, 10], me: null }],
+    open: ['Hi! I’m John’s leg day. John tagged you on Saturday.', '64 minutes, three exercises, zero burpees. Were you there, or shall we meet properly?'], no: 'Ouch. I’ll tell John you had a headache.' },
+  { id: 'nora-pull', n: 'Nora’s pull day', who: 'Nora', via: 'Nora sent you a link', a: 'nora', day: '2026-12-21', len: 52, note: 'Good one for your back day.',
+    ex: [{ n: 'Lat Pulldown', s: 3, t: [65, 10], me: [45, 10] }, { n: 'Barbell Row', s: 4, t: [70, 8], me: [75, 6] }, { n: 'Hammer Curl', s: 3, t: [14, 12], me: [12, 12] }],
+    open: ['Nora sent me. I’m a pull day. I pull.', 'Fair warning: Barbell Row is coming too. I heard you two have history.'], no: 'Cool. Cool cool cool. I’ll just pull myself together.' }
+];
+
+export const chats = () => [
+  ...still.map(x => ({ ...x, g: 'still', u: x.f, day: D(x.day), eq: EQ[x.n] })),
+  ...exes.map(x => ({ ...x, g: 'ex', first: D(x.first), last: D(x.last), eq: EQ[x.n] })),
+  ...setups.map(x => ({ ...x, g: 'set', day: D(x.day), ex: x.ex.map(e => ({ ...e, eq: EQ[e.n] })) }))
+];
+// John and Nora
+const S = b => `<svg viewBox="0 0 100 100" aria-hidden="true">${b}</svg>`;
+export const friends = {
+  john: S('<rect width="100" height="100" fill="#cfe3fb"/><path d="M14 104c0-24 16-32 36-32s36 8 36 32z" fill="#23416b"/><path d="M41 60h18v16a9 9 0 0 1-18 0z" fill="#d99a72"/><ellipse cx="50" cy="45" rx="20" ry="23" fill="#eeb48d"/><path d="M29 42c-2-20 10-28 22-28s23 8 20 28c-4-8-8-11-14-12-9 0-20 0-28 12z" fill="#3b2a22"/><path d="M31 48c2 18 10 23 19 23s17-5 19-23c-4 8-10 9-19 9s-15-1-19-9z" fill="#5b3f32"/><path d="M43 60q7 5 14 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="42" cy="44" r="2.6"/><circle cx="58" cy="44" r="2.6"/>'),
+  nora: S('<rect width="100" height="100" fill="#ffe3c2"/><path d="M26 44c0-22 12-32 24-32s26 10 26 32c0 16 2 22 6 30H18c5-8 8-14 8-30z" fill="#8c3b23"/><path d="M14 104c0-22 16-30 36-30s36 8 36 30z" fill="#2c8577"/><path d="M42 60h16v16a8 8 0 0 1-16 0z" fill="#b9774f"/><ellipse cx="50" cy="46" rx="18" ry="21" fill="#d59468"/><path d="M31 42c4-14 12-18 19-18s16 4 19 18c-10-2-16-6-20-11-4 6-10 10-18 11z" fill="#8c3b23"/><circle cx="43" cy="46" r="2.6"/><circle cx="57" cy="46" r="2.6"/><path d="M43 56q7 6 14 0" stroke="#7a3a22" stroke-width="2.6" fill="none" stroke-linecap="round"/>')
+};
