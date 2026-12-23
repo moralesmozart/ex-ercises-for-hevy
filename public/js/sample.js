@@ -14,6 +14,26 @@ const still = [
     open: ['So. Monday the 14th.', 'You did 10 reps of… what, exactly?', 'You wrote down every single rep. And no weight. Three times.'],
     q0: '45 kg, like last time', yes: 'See? That took you two seconds.', keep: 'I don’t remember', no: 'Then leave it blank. I’d rather have a gap than a lie.', facts: [['Time before', '45 kg × 10'], ['What’s wrong', '3 sets have no weight']] }
 ];
+const ruts = [
+  { id: 'bench-press', n: 'Bench Press', day: '2026-12-21', kg: 60, count: 9, eq: 'barbell', hint: 'Same weight, 9 sessions',
+    recent: [['2026-11-23', 8, 8, 8], ['2026-11-30', 8, 8, 7], ['2026-12-07', 8, 8, 8], ['2026-12-14', 8, 8, 8], ['2026-12-21', 8, 8, 8]],
+    open: ['We need to talk about us. It’s always 60 kg.', '9 Mondays. Same weight, same reps. We’ve become that couple at the restaurant who don’t speak.', 'Are we happy, or are we just used to each other?'],
+    facts: [['Same weight since', '26 October 2026'], ['Sessions', 9], ['Weight', '60 kg'], ['Most reps last time', 8]],
+    ways: [
+      { t: 'One more rep in each set', d: '60 kg × 9', r: 'One rep. That’s all I ever wanted. Well. It’s a start.', plan: 'Bench Press: 3 sets, 60 kg × 9' },
+      { t: 'A little more weight, fewer reps', d: '62.5 kg × 6', r: '62.5 kg? I need to sit down. I need YOU to not sit down.', plan: 'Bench Press: 3 sets, 62.5 kg × 6' },
+      { t: 'One extra set', d: '4 sets, 60 kg × 8', r: 'Extra time together? And I didn’t even have to ask. I asked a lot.', plan: 'Bench Press: 4 sets, 60 kg × 8' }],
+    fine: 'Comfortable. OK. I can live with comfortable. I’ll stop asking.', stay: 'Take your time. I’ll be here. At the same weight.' },
+  { id: 'leg-day', n: 'Leg day', look: { n: 'Leg Extension (Machine)', eq: 'machine' }, day: '2026-12-17', kg: 45, count: 8, hint: 'Same training, 8 times',
+    items: [{ name: 'Leg Extension', kg: 45, stuck: true }, { name: 'Hip Thrust', kg: 90, stuck: true }, { name: 'Seated Leg Curl', kg: 35, stuck: true }, { name: 'Calf Raise', kg: 60, stuck: false }],
+    open: ['Hi. It’s all of us. We had a meeting.', '8 times in 7 weeks, and it’s the same 4 exercises. Leg Extension knows what you’re going to do before you do.', '3 of the 4 weights aren’t moving either. Are we OK?'],
+    facts: [['Same training since', '29 October 2026'], ['Times', 8], ['Exercises', 4], ['Weights standing still', '3 of 4']],
+    ways: [
+      { t: 'Invite Bulgarian Split Squat back', d: 'Your ex. 9 sessions together', r: 'Bulgarian Split Squat. Your EX. In OUR training. No, it’s fine. We’ll be civil.', invite: 'split-squat', plan: 'Leg day: bring back Bulgarian Split Squat' },
+      { t: 'One more rep in every set', d: 'Same weights, a little further', r: 'One rep each. We voted. It was close.', plan: 'Leg day: same weights, one more rep in every set' },
+      { t: 'Start with Seated Leg Curl', d: 'Do it first, while you’re fresh', r: 'Seated Leg Curl is going FIRST? They’ve never been first. They’re crying.', plan: 'Leg day: start with Seated Leg Curl' }],
+    fine: 'So it’s a plan, not a rut. Respect. We’ll stop holding meetings.', stay: 'Meeting adjourned. Same time next month.' }
+];
 const exes = [
   { id: 'ab-wheel', n: 'Ab Wheel', first: '2026-09-02', last: '2026-09-23', s: 4, t: 41, w: [null, 12], gap: '3 weeks',
     open: ['We rolled out together four times. And then nothing.', 'You snoozed me on 24 November. I’ve been lying flat on the floor since.'],
@@ -42,6 +62,7 @@ const setups = [
 
 export const chats = () => [
   ...still.map(x => ({ ...x, g: 'still', u: x.f, day: D(x.day), eq: EQ[x.n] })),
+  ...ruts.map(x => ({ ...x, g: 'still', rut: 1, day: D(x.day), recent: x.recent?.map(([d, ...reps]) => ({ start: D(d), rows: reps.map(r => [x.kg, r]) })) })),
   ...exes.map(x => ({ ...x, g: 'ex', first: D(x.first), last: D(x.last), eq: EQ[x.n] })),
   ...setups.map(x => ({ ...x, g: 'set', day: D(x.day), ex: x.ex.map(e => ({ ...e, eq: EQ[e.n] })) }))
 ];

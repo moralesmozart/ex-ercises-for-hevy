@@ -1647,3 +1647,29 @@ input[type="number"] {
 #none p {
   max-width: 34ch;
 }
+.tb.mini > div.it > :first-child {
+  text-align: start;
+}
+.tb.mini > div.it,
+.tb.mini > .hd:has(+ .it) {
+  grid-template-columns: minmax(0, 1.5fr) 1fr 1fr;
+}
+.tb.mini > .hd:has(+ .it) > :first-child {
+  text-align: start;
+}
+.ways {
+  display: grid;
+  gap: 8px;
+}
+.ways .btn {
+  text-align: start;
+  display: grid;
+  gap: 2px;
+}
+.ways b {
+  font-weight: 600;
+}
+.ways span {
+  color: var(--soft);
+  font-size: 15px;
+}
