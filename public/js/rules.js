@@ -4,6 +4,8 @@
 //   t = exercise id, s = sets as [type, kg, reps, effort], with null for a blank box
 // names = { exercise id: title }, templates = { exercise id: [type, equipment, muscle] }
 
+import { forgotten } from './muscles.js';
+
 export const RULES = {
   stillDays: 90,      // only mention blanks and odd numbers from the last three months
   oddLookback: 10,    // compare with this many earlier sessions of the exercise
@@ -154,6 +156,8 @@ function check(session, earlier, need) {
   return { ...base, field, kind: 'blank', bad: at(c), was: v ? median(v) : null };
 }
 
+const topSet = rows => { const l = rows.filter(r => r[1] > 0); return l.length ? l.reduce((a, b) => strength(b[0] || 1, b[1]) > strength(a[0] || 1, a[1]) ? b : a) : null; };
+
 export function analyse({ workouts, names, templates }, now = Date.now()) {
   const list = [...workouts].sort((a, b) => a.start - b.start), still = [], exes = [], together = [], ruts = [], exercises = byExercise(list);
   for (const [t, sessions] of exercises) {
@@ -162,8 +166,7 @@ export function analyse({ workouts, names, templates }, now = Date.now()) {
     const without = list.length - 1 - sessions.at(-1).i;
     const gaps = sessions.slice(1).map((s, k) => s.i - sessions[k].i);
     if (sessions.length >= RULES.exNeeds && without >= RULES.exTrainings && without >= RULES.exGapTimes * median(gaps)) {
-      const last = sessions.at(-1), lifted = last.rows.filter(r => r[1] > 0);
-      const best = lifted.length ? lifted.reduce((a, b) => strength(b[0] || 1, b[1]) > strength(a[0] || 1, a[1]) ? b : a) : null;
+      const last = sessions.at(-1), best = topSet(last.rows);
       exes.push({ ...who, sessions: sessions.length, first: sessions[0].start, last: last.start, without, best: best && [best[0] || null, best[1]] });
       continue;
     }
@@ -188,5 +191,10 @@ export function analyse({ workouts, names, templates }, now = Date.now()) {
   still.push(...trainings, ...ruts.filter(r => !spoken.has(r.t)).sort((a, b) => a.since - b.since).slice(0, RULES.rutMost));
   exes.sort((a, b) => b.sessions - a.sessions || b.last - a.last);
   together.sort((a, b) => b.sessions - a.sessions);
-  return { still, exes, couples: together.slice(0, 3), total: list.length, first: list[0]?.start ?? null };
+  const muscles = forgotten(list, names, templates, exercises, now);
+  for (const m of muscles) m.back = m.back.map(({ t, helps, sessions }) => {
+    const [, equipment, muscle] = templates[t] || [], last = sessions.at(-1), best = topSet(last.rows);
+    return { t, name: names[t], equipment, muscle, helps, sessions: sessions.length, last: last.start, best: best && [best[0] || null, best[1]] };
+  });
+  return { still, exes, muscles, couples: together.slice(0, 3), total: list.length, first: list[0]?.start ?? null };
 }

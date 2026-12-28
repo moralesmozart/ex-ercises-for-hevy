@@ -1251,88 +1251,52 @@ input[type="number"] {
   }
 }
 /* Ex-ercises avatars: colours and motion. Needs color-scheme: light dark on :root. */
-:root {
-  --av-red: #ea3f45;
-  --av-red-shade: #b7232f;
-  --av-blue: #3b82ea;
-  --av-blue-shade: #1f5cb8;
-  --av-yellow: #ffc533;
-  --av-yellow-shade: #e0980f;
-  --av-green: #35b36b;
-  --av-green-shade: #1f8449;
-  --av-orange: #ff8b3d;
-  --av-orange-shade: #d9631b;
-  --av-purple: #9a72e4;
-  --av-purple-shade: #6f49b8;
-  --av-pink: #fb86ae;
-  --av-pink-shade: #d65a86;
-  --av-teal: #25b8ad;
-  --av-teal-shade: #12857c;
-  --av-white: #eef1f6;
-  --av-white-shade: #b9c1cf;
-  --av-kraft: #dfa96d;
-  --av-kraft-shade: #b77f47;
-  --av-iron: light-dark(#2b3247, #8a95b3);
-  --av-iron-shade: light-dark(#191e2d, #626d8c);
-  --av-iron-light: light-dark(#55607d, #b6bfd6);
-  --av-steel: light-dark(#9ca7ba, #b9c2d1);
-  --av-steel-shade: light-dark(#717c91, #8791a5);
-  --av-steel-light: #dde3ec;
-  --av-dust: #d8d0c2;
-  --av-web: light-dark(#8f98a8, #a9b2c2);
-  --av-ink: #171a26;
-  --av-eye: #ffffff;
-  --av-tear: #8fd3ff;
-  --av-floor: light-dark(#1b20301f, #00000066);
-}
-.av {
-  display: inline-block;
-  vertical-align: middle;
-  flex: none;
-}
-.av-l.av-live .av-eye {
-  transform-box: fill-box;
-  transform-origin: 50% 60%;
-  animation: av-blink 5.2s infinite;
-}
-.av-l.av-live .av-tear {
-  transform-box: fill-box;
-  animation: av-tear 3.4s ease-in infinite;
-}
-@keyframes av-blink {
-  0%,
-  94%,
-  100% {
-    transform: none;
-  }
-  97% {
-    transform: scaleY(0.08);
-  }
-}
-@keyframes av-tear {
-  0%,
-  40% {
-    transform: none;
-    opacity: 1;
-  }
-  85% {
-    transform: translateY(16px);
-    opacity: 0;
-  }
-  86%,
-  99% {
-    transform: none;
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .av * {
-    animation: none !important;
-  }
-}
+:root{--av-red:#ea3f45;--av-red-shade:#b7232f;--av-blue:#3b82ea;--av-blue-shade:#1f5cb8;--av-yellow:#ffc533;--av-yellow-shade:#e0980f;--av-green:#35b36b;--av-green-shade:#1f8449;--av-orange:#ff8b3d;--av-orange-shade:#d9631b;--av-purple:#9a72e4;--av-purple-shade:#6f49b8;--av-pink:#fb86ae;--av-pink-shade:#d65a86;--av-teal:#25b8ad;--av-teal-shade:#12857c;--av-white:#eef1f6;--av-white-shade:#b9c1cf;--av-kraft:#dfa96d;--av-kraft-shade:#b77f47;--av-iron:light-dark(#2b3247,#8a95b3);--av-iron-shade:light-dark(#191e2d,#626d8c);--av-iron-light:light-dark(#55607d,#b6bfd6);--av-steel:light-dark(#9ca7ba,#b9c2d1);--av-steel-shade:light-dark(#717c91,#8791a5);--av-steel-light:#dde3ec;--av-dust:#d8d0c2;--av-web:light-dark(#8f98a8,#a9b2c2);--av-muscle:#f4695f;--av-muscle-shade:#c33d42;--av-limb:light-dark(#c2cad8,#7a86a1);--av-limb-shade:light-dark(#98a3b6,#56617c);--av-ink:#171a26;--av-eye:#ffffff;--av-tear:#8fd3ff;--av-floor:light-dark(#1b20301f,#00000066);}
+.av{display:inline-block;vertical-align:middle;flex:none}
+.av-l.av-live .av-eye{transform-box:fill-box;transform-origin:50% 60%;animation:av-blink 5.2s infinite}
+.av-l.av-live .av-tear{transform-box:fill-box;animation:av-tear 3.4s ease-in infinite}
+@keyframes av-blink{0%,94%,100%{transform:none}97%{transform:scaleY(.08)}}
+@keyframes av-tear{0%,40%{transform:none;opacity:1}85%{transform:translateY(16px);opacity:0}86%,99%{transform:none;opacity:0}100%{opacity:1}}
+/* muscles: each joint knows its own movement, each mood knows how to perform it */
+.mj-biceps-arm{--mx:0px;--my:0px;--mr:-46deg;--msx:0;--msy:0;transform-origin:76px 88px}
+.mj-biceps-belly{--mx:0px;--my:0px;--mr:0deg;--msx:0.05;--msy:0.2;transform-origin:42px 88px}
+.mj-triceps-arm{--mx:0px;--my:0px;--mr:39deg;--msx:0;--msy:0;transform-origin:48px 34px}
+.mj-triceps-belly{--mx:0px;--my:0px;--mr:0deg;--msx:0.04;--msy:0.16;transform-origin:86px 36px}
+.mj-shoulders-arm{--mx:0px;--my:0px;--mr:-50deg;--msx:0;--msy:0;transform-origin:74px 52px}
+.mj-shoulders-belly{--mx:0px;--my:0px;--mr:0deg;--msx:0.04;--msy:0.12;transform-origin:64px 66px}
+.mj-chest-left{--mx:0px;--my:-5px;--mr:0deg;--msx:0;--msy:0.1;transform-origin:40px 82px}
+.mj-chest-right{--mx:0px;--my:-5px;--mr:0deg;--msx:0;--msy:0.1;transform-origin:80px 82px}
+.mj-abdominals-top{--mx:0px;--my:9px;--mr:0deg;--msx:0;--msy:0;transform-origin:60px 30px}
+.mj-abdominals-mid{--mx:0px;--my:4.5px;--mr:0deg;--msx:0;--msy:0;transform-origin:60px 56px}
+.mj-lats-body{--mx:0px;--my:-13px;--mr:0deg;--msx:0;--msy:0;transform-origin:60px 60px}
+.mj-lats-belly{--mx:0px;--my:0px;--mr:0deg;--msx:0.09;--msy:0;transform-origin:60px 100px}
+.mj-upper_back-body{--mx:0px;--my:-9px;--mr:0deg;--msx:0;--msy:0;transform-origin:60px 60px}
+.mj-upper_back-belly{--mx:0px;--my:0px;--mr:0deg;--msx:-0.08;--msy:0.04;transform-origin:60px 60px}
+.mj-lower_back-body{--mx:0px;--my:0px;--mr:-32deg;--msx:0;--msy:0;transform-origin:38px 74px}
+.mj-glutes-left{--mx:2.5px;--my:-6px;--mr:0deg;--msx:0;--msy:0.06;transform-origin:56px 64px}
+.mj-glutes-right{--mx:-2.5px;--my:-6px;--mr:0deg;--msx:0;--msy:0.06;transform-origin:64px 64px}
+.mj-quadriceps-shin{--mx:0px;--my:0px;--mr:-42deg;--msx:0;--msy:0;transform-origin:68px 54px}
+.mj-quadriceps-belly{--mx:0px;--my:0px;--mr:0deg;--msx:0.04;--msy:0.16;transform-origin:38px 56px}
+.mj-hamstrings-shin{--mx:0px;--my:0px;--mr:-62deg;--msx:0;--msy:0;transform-origin:42px 60px}
+.mj-hamstrings-belly{--mx:0px;--my:0px;--mr:0deg;--msx:0.16;--msy:0.03;transform-origin:48px 34px}
+.mj-calves-leg{--mx:0px;--my:-12px;--mr:0deg;--msx:0;--msy:0;transform-origin:44px 50px}
+.mj-calves-foot{--mx:0px;--my:0px;--mr:-20deg;--msx:0;--msy:0;transform-origin:14px 95px}
+.mj-calves-belly{--mx:0px;--my:0px;--mr:0deg;--msx:0.14;--msy:-0.02;transform-origin:48px 46px}
+@keyframes av-mu-happy{0%{transform:translate(calc(var(--mx)*1),calc(var(--my)*1)) rotate(calc(var(--mr)*1)) scale(calc(1 + var(--msx)*1),calc(1 + var(--msy)*1))}12%{transform:translate(calc(var(--mx)*1),calc(var(--my)*1)) rotate(calc(var(--mr)*1)) scale(calc(1 + var(--msx)*1),calc(1 + var(--msy)*1))}48%{transform:translate(calc(var(--mx)*0.05),calc(var(--my)*0.05)) rotate(calc(var(--mr)*0.05)) scale(calc(1 + var(--msx)*0.05),calc(1 + var(--msy)*0.05))}58%{transform:translate(calc(var(--mx)*0.05),calc(var(--my)*0.05)) rotate(calc(var(--mr)*0.05)) scale(calc(1 + var(--msx)*0.05),calc(1 + var(--msy)*0.05))}100%{transform:translate(calc(var(--mx)*1),calc(var(--my)*1)) rotate(calc(var(--mr)*1)) scale(calc(1 + var(--msx)*1),calc(1 + var(--msy)*1))}}
+.av-happy.av-l.av-live .mj,.av-happy.av-live:hover .mj,:is(a,button):is(:hover,:focus-visible) .av-happy.av-live .mj{animation:av-mu-happy 1.6s ease-in-out 3}
+@keyframes av-mu-hopeful{0%{transform:translate(calc(var(--mx)*0.55),calc(var(--my)*0.55)) rotate(calc(var(--mr)*0.55)) scale(calc(1 + var(--msx)*0.55),calc(1 + var(--msy)*0.55))}30%{transform:translate(calc(var(--mx)*0.95),calc(var(--my)*0.95)) rotate(calc(var(--mr)*0.95)) scale(calc(1 + var(--msx)*0.95),calc(1 + var(--msy)*0.95))}42%{transform:translate(calc(var(--mx)*0.95),calc(var(--my)*0.95)) rotate(calc(var(--mr)*0.95)) scale(calc(1 + var(--msx)*0.95),calc(1 + var(--msy)*0.95))}72%{transform:translate(calc(var(--mx)*0.3),calc(var(--my)*0.3)) rotate(calc(var(--mr)*0.3)) scale(calc(1 + var(--msx)*0.3),calc(1 + var(--msy)*0.3))}100%{transform:translate(calc(var(--mx)*0.55),calc(var(--my)*0.55)) rotate(calc(var(--mr)*0.55)) scale(calc(1 + var(--msx)*0.55),calc(1 + var(--msy)*0.55))}}
+.av-hopeful.av-l.av-live .mj,.av-hopeful.av-live:hover .mj,:is(a,button):is(:hover,:focus-visible) .av-hopeful.av-live .mj{animation:av-mu-hopeful 2.2s ease-in-out 2}
+@keyframes av-mu-hurt{0%{transform:translate(calc(var(--mx)*0),calc(var(--my)*0)) rotate(calc(var(--mr)*0)) scale(calc(1 + var(--msx)*0),calc(1 + var(--msy)*0))}38%{transform:translate(calc(var(--mx)*0.5),calc(var(--my)*0.5)) rotate(calc(var(--mr)*0.5)) scale(calc(1 + var(--msx)*0.5),calc(1 + var(--msy)*0.5))}44%{transform:translate(calc(var(--mx)*0.42),calc(var(--my)*0.42)) rotate(calc(var(--mr)*0.42)) scale(calc(1 + var(--msx)*0.42),calc(1 + var(--msy)*0.42))}50%{transform:translate(calc(var(--mx)*0.52),calc(var(--my)*0.52)) rotate(calc(var(--mr)*0.52)) scale(calc(1 + var(--msx)*0.52),calc(1 + var(--msy)*0.52))}56%{transform:translate(calc(var(--mx)*0.44),calc(var(--my)*0.44)) rotate(calc(var(--mr)*0.44)) scale(calc(1 + var(--msx)*0.44),calc(1 + var(--msy)*0.44))}68%{transform:translate(calc(var(--mx)*0),calc(var(--my)*0)) rotate(calc(var(--mr)*0)) scale(calc(1 + var(--msx)*0),calc(1 + var(--msy)*0))}74%{transform:translate(calc(var(--mx)*0.06),calc(var(--my)*0.06)) rotate(calc(var(--mr)*0.06)) scale(calc(1 + var(--msx)*0.06),calc(1 + var(--msy)*0.06))}80%{transform:translate(calc(var(--mx)*0),calc(var(--my)*0)) rotate(calc(var(--mr)*0)) scale(calc(1 + var(--msx)*0),calc(1 + var(--msy)*0))}100%{transform:translate(calc(var(--mx)*0),calc(var(--my)*0)) rotate(calc(var(--mr)*0)) scale(calc(1 + var(--msx)*0),calc(1 + var(--msy)*0))}}
+.av-hurt.av-l.av-live .mj,.av-hurt.av-live:hover .mj,:is(a,button):is(:hover,:focus-visible) .av-hurt.av-live .mj{animation:av-mu-hurt 2.4s ease-in-out 2}
+@keyframes av-mu-nostalgic{0%{transform:translate(calc(var(--mx)*0.2),calc(var(--my)*0.2)) rotate(calc(var(--mr)*0.2)) scale(calc(1 + var(--msx)*0.2),calc(1 + var(--msy)*0.2))}45%{transform:translate(calc(var(--mx)*0.65),calc(var(--my)*0.65)) rotate(calc(var(--mr)*0.65)) scale(calc(1 + var(--msx)*0.65),calc(1 + var(--msy)*0.65))}60%{transform:translate(calc(var(--mx)*0.65),calc(var(--my)*0.65)) rotate(calc(var(--mr)*0.65)) scale(calc(1 + var(--msx)*0.65),calc(1 + var(--msy)*0.65))}100%{transform:translate(calc(var(--mx)*0.2),calc(var(--my)*0.2)) rotate(calc(var(--mr)*0.2)) scale(calc(1 + var(--msx)*0.2),calc(1 + var(--msy)*0.2))}}
+.av-nostalgic.av-l.av-live .mj,.av-nostalgic.av-live:hover .mj,:is(a,button):is(:hover,:focus-visible) .av-nostalgic.av-live .mj{animation:av-mu-nostalgic 4.6s ease-in-out 1}
+@keyframes av-mu-annoyed{0%{transform:translate(calc(var(--mx)*0.3),calc(var(--my)*0.3)) rotate(calc(var(--mr)*0.3)) scale(calc(1 + var(--msx)*0.3),calc(1 + var(--msy)*0.3))}9%{transform:translate(calc(var(--mx)*0.6),calc(var(--my)*0.6)) rotate(calc(var(--mr)*0.6)) scale(calc(1 + var(--msx)*0.6),calc(1 + var(--msy)*0.6))}18%{transform:translate(calc(var(--mx)*0.3),calc(var(--my)*0.3)) rotate(calc(var(--mr)*0.3)) scale(calc(1 + var(--msx)*0.3),calc(1 + var(--msy)*0.3))}27%{transform:translate(calc(var(--mx)*0.6),calc(var(--my)*0.6)) rotate(calc(var(--mr)*0.6)) scale(calc(1 + var(--msx)*0.6),calc(1 + var(--msy)*0.6))}36%{transform:translate(calc(var(--mx)*0.3),calc(var(--my)*0.3)) rotate(calc(var(--mr)*0.3)) scale(calc(1 + var(--msx)*0.3),calc(1 + var(--msy)*0.3))}45%{transform:translate(calc(var(--mx)*0.6),calc(var(--my)*0.6)) rotate(calc(var(--mr)*0.6)) scale(calc(1 + var(--msx)*0.6),calc(1 + var(--msy)*0.6))}54%{transform:translate(calc(var(--mx)*0.3),calc(var(--my)*0.3)) rotate(calc(var(--mr)*0.3)) scale(calc(1 + var(--msx)*0.3),calc(1 + var(--msy)*0.3))}100%{transform:translate(calc(var(--mx)*0.3),calc(var(--my)*0.3)) rotate(calc(var(--mr)*0.3)) scale(calc(1 + var(--msx)*0.3),calc(1 + var(--msy)*0.3))}}
+.av-annoyed.av-l.av-live .mj,.av-annoyed.av-live:hover .mj,:is(a,button):is(:hover,:focus-visible) .av-annoyed.av-live .mj{animation:av-mu-annoyed 2.3s ease-in-out 2}
+@keyframes av-mu-over{0%{transform:translate(calc(var(--mx)*0.1),calc(var(--my)*0.1)) rotate(calc(var(--mr)*0.1)) scale(calc(1 + var(--msx)*0.1),calc(1 + var(--msy)*0.1))}30%{transform:translate(calc(var(--mx)*0.24),calc(var(--my)*0.24)) rotate(calc(var(--mr)*0.24)) scale(calc(1 + var(--msx)*0.24),calc(1 + var(--msy)*0.24))}55%{transform:translate(calc(var(--mx)*0.1),calc(var(--my)*0.1)) rotate(calc(var(--mr)*0.1)) scale(calc(1 + var(--msx)*0.1),calc(1 + var(--msy)*0.1))}100%{transform:translate(calc(var(--mx)*0.1),calc(var(--my)*0.1)) rotate(calc(var(--mr)*0.1)) scale(calc(1 + var(--msx)*0.1),calc(1 + var(--msy)*0.1))}}
+.av-over.av-l.av-live .mj,.av-over.av-live:hover .mj,:is(a,button):is(:hover,:focus-visible) .av-over.av-live .mj{animation:av-mu-over 3.4s ease-in-out 1}
+.av-live:hover .mj,:is(a,button):is(:hover,:focus-visible) .av-live .mj,.av-loop .av-live .mj{animation-iteration-count:infinite!important}
+.av-happy .mj-chest-right{animation-delay:.2s!important}
+@media(prefers-reduced-motion:reduce){.av *{animation:none!important}}
 
 .tabs .av {
   margin-bottom: -2px;
@@ -1672,4 +1636,14 @@ input[type="number"] {
 .ways span {
   color: var(--soft);
   font-size: 15px;
+}
+.wc .also {
+  margin: 0;
+  color: var(--soft);
+  font-size: 14px;
+}
+.wc.bare {
+  background: none;
+  border: 0;
+  padding: 0;
 }
