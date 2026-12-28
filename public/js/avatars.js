@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"ExAvatars","components":[{"name":"Avatar"},{"name":"Mood"},{"name":"Outfit"},{"name":"Dust"},{"name":"Sizes"},{"name":"Casting"},{"name":"SetUp"},{"name":"InContext"}]} */
+/* @ds-bundle: {"format":4,"namespace":"ExAvatars","components":[{"name":"Avatar"},{"name":"Mood"},{"name":"Outfit"},{"name":"Dust"},{"name":"Sizes"},{"name":"Casting"},{"name":"SetUp"},{"name":"InContext"},{"name":"Muscle"},{"name":"Movement"}]} */
 /* Ex-ercises avatars. No dependencies. Every function returns an SVG string. */
 (function (root) {
   'use strict';
@@ -8,7 +8,7 @@
     green: '#35b36b', 'green-shade': '#1f8449', orange: '#ff8b3d', 'orange-shade': '#d9631b', purple: '#9a72e4', 'purple-shade': '#6f49b8',
     pink: '#fb86ae', 'pink-shade': '#d65a86', teal: '#25b8ad', 'teal-shade': '#12857c', white: '#eef1f6', 'white-shade': '#b9c1cf',
     kraft: '#dfa96d', 'kraft-shade': '#b77f47', iron: '#2b3247', 'iron-shade': '#191e2d', 'iron-light': '#55607d',
-    steel: '#9ca7ba', 'steel-shade': '#717c91', 'steel-light': '#dde3ec', dust: '#d8d0c2', web: '#8f98a8', ink: '#171a26', eye: '#ffffff', tear: '#8fd3ff', floor: '#1b20301f'
+    steel: '#9ca7ba', 'steel-shade': '#717c91', 'steel-light': '#dde3ec', dust: '#d8d0c2', web: '#8f98a8', muscle: '#f4695f', 'muscle-shade': '#c33d42', limb: '#c2cad8', 'limb-shade': '#98a3b6', ink: '#171a26', eye: '#ffffff', tear: '#8fd3ff', floor: '#1b20301f'
   };
   const c = n => `var(--av-${n},${FB[n]})`;
   const f1 = n => +n.toFixed(1);
@@ -225,6 +225,91 @@
   };
   const ORDER = Object.keys(CAST);
 
+  /* ---------- muscles ---------- */
+  // The muscle is the character, the mannequin limb is its stage. It only makes the movement that muscle makes.
+  // Each joint is drawn relaxed. o: pivot, r: degrees, x y: travel, sx sy: swell, all at full contraction.
+  const JOINTS = {
+    'biceps-arm': { o: [76, 88], r: -46 }, 'biceps-belly': { o: [42, 88], sx: .05, sy: .2 },
+    'triceps-arm': { o: [48, 34], r: 39 }, 'triceps-belly': { o: [86, 36], sx: .04, sy: .16 },
+    'shoulders-arm': { o: [74, 52], r: -50 }, 'shoulders-belly': { o: [64, 66], sx: .04, sy: .12 },
+    'chest-left': { o: [40, 82], y: -5, sy: .1 }, 'chest-right': { o: [80, 82], y: -5, sy: .1 },
+    'abdominals-top': { o: [60, 30], y: 9 }, 'abdominals-mid': { o: [60, 56], y: 4.5 },
+    'lats-body': { o: [60, 60], y: -13 }, 'lats-belly': { o: [60, 100], sx: .09 },
+    'upper_back-body': { o: [60, 60], y: -9 }, 'upper_back-belly': { o: [60, 60], sx: -.08, sy: .04 },
+    'lower_back-body': { o: [38, 74], r: -32 },
+    'glutes-left': { o: [56, 64], x: 2.5, y: -6, sy: .06 }, 'glutes-right': { o: [64, 64], x: -2.5, y: -6, sy: .06 },
+    'quadriceps-shin': { o: [68, 54], r: -42 }, 'quadriceps-belly': { o: [38, 56], sx: .04, sy: .16 },
+    'hamstrings-shin': { o: [42, 60], r: -62 }, 'hamstrings-belly': { o: [48, 34], sx: .16, sy: .03 },
+    'calves-leg': { o: [44, 50], y: -12 }, 'calves-foot': { o: [14, 95], r: -20 }, 'calves-belly': { o: [48, 46], sx: .14, sy: -.02 }
+  };
+  // how contracted each mood rests, from 0 (let go) to 1 (squeezing)
+  const REST = { annoyed: .3, hurt: 0, nostalgic: .2, hopeful: .55, happy: 1, over: .1 };
+  function joint(name, k, inner) {
+    // The stylesheet's transform-origin applies to this attribute too, so the pivot must not be added here.
+    const j = JOINTS[name], q = REST[k.mood], sc = j.sx || j.sy ? `scale(${f3(1 + (j.sx || 0) * q)} ${f3(1 + (j.sy || 0) * q)})` : '';
+    return `<g class="mj mj-${name}" transform="translate(${f1((j.x || 0) * q)} ${f1((j.y || 0) * q)}) rotate(${f1((j.r || 0) * q)}) ${sc}">${inner}</g>`;
+  }
+  const f3 = n => +n.toFixed(3);
+  const limb = (d, w) => tube(d, w, 'limb');
+  const knob = (x, y, r = 5) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c('limb-shade')}"/>`;
+  const fist = (x, y, k, r = 13) => solid(rr(x - r, y - r, r * 2, r * 2, r * .75), 'limb', { dx: 3, dy: 4 }) + (k.tier === 's' ? '' : line(`M${x - r * .45} ${y - r * .25}v${r * .6}M${x} ${y - r * .25}v${r * .6}M${x + r * .45} ${y - r * .25}v${r * .6}`, 'limb-shade', 2.2));
+  // a trainer, heel at x, sole at y, toe pointing left (-1) or right (1)
+  const shoe = (x, y, s) => { const X = v => f1(x + v * s); return `<path d="M${X(-9)} ${y - 20}H${X(12)}Q${X(16)} ${y - 13} ${X(28)} ${y - 11}Q${X(35)} ${y - 9} ${X(35)} ${y - 3}H${X(-10)}Z" fill="${c('iron')}"/><path d="M${X(-10)} ${y - 5}H${X(35)}Q${X(36)} ${y} ${X(31)} ${y}H${X(-7)}Q${X(-11)} ${y} ${X(-10)} ${y - 5}Z" fill="${c('steel-light')}"/>`; };
+  const meat = (d, k, fibres, o = {}) => solid(d, 'muscle', { dx: 5, dy: 5, ...o, in: k.tier === 's' ? '' : line(fibres, 'muscle-shade', k.tier === 'm' ? 2 : 1.6, 'opacity=".5"') });
+  const shine = (d, k) => k.tier === 'l' ? line(d, 'eye', 3.2, 'opacity=".55"') : '';
+  const F = (x, y, k, o) => face(x, y, k, 'muscle-shade', o);
+  const E = (x, y, s, k, r = 9.5) => eye(x, y, k.tier === 's' ? r * 1.25 : k.tier === 'm' ? r * 1.1 : r, s, { ...k, lid: 'muscle-shade' });
+  // a name sticker for a muscle that was never trained: you have not met yet
+  const sticker = k => k.tier === 's' ? '' : `<g class="av-hello" transform="translate(97 101) rotate(-7)"><path d="${rr(-23, -15, 46, 30, 5)}" fill="${c('eye')}"/><path d="${rr(-21, -13, 42, 26, 4)}" fill="${c('blue-shade')}"/><path d="${rr(-18.5, -3, 37, 13.5, 2)}" fill="${c('eye')}"/>${k.tier === 'l' ? `<text x="0" y="-5" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="7.5" font-weight="800" fill="${c('eye')}">HELLO</text>` : line('M-9 -8H9', 'eye', 3)}${line('M-12 4.5Q-8 -1 -5 4T2 4T9 3L13 4', 'ink', 2)}</g>`;
+  const MUSCLES = {
+    chest: { name: 'Chest', line: 'One eye on each side. Bounces when it is happy.', draw(k) {
+      return limb('M60 34V22', 20) + solid(ell(60, 13, 12.5, 12.5), 'limb', { dx: 3, dy: 3 }) + limb('M14 50V96', 19) + limb('M106 50V96', 19) + solid('M10 50Q10 30 36 29H84Q110 30 110 50L100 62L94 112H26L20 62Z', 'limb', { dx: 5, dy: 3 }) +
+        joint('chest-left', k, meat('M58.5 42H38C24 42 20 52 21 64C23 80 44 86 58.5 77Z', k, 'M28 48Q44 52 58 60M24 60Q42 62 58 68M28 72Q44 72 58 74') + layer([[28, 42, 28]], k) + shine('M27 58Q27 48 37 47.5', k) + E(41, 60, -1, k)) +
+        joint('chest-right', k, meat('M61.5 42H82C96 42 100 52 99 64C97 80 76 86 61.5 77Z', k, 'M92 48Q76 52 62 60M96 60Q78 62 62 68M92 72Q76 72 62 74') + layer([[64, 42, 28]], k) + E(79, 60, 1, k)) + mouth(60, 95, 20, k) + web(100, 63, .8, k, 80);
+    } },
+    lats: { name: 'Lats', line: 'Hangs from a bar. Pulls itself up when you call.', draw(k) {
+      return limb('M20 14L30 60M100 14L90 60', 17) + tube('M5 11H115', 7, 'steel') + fist(20, 12, k, 9) + fist(100, 12, k, 9) +
+        joint('lats-body', k, `<g transform="translate(0 7)">${solid(ell(60, 28, 13, 14), 'limb', { dx: 3, dy: 3 })}${solid('M26 50Q34 42 50 42H70Q86 42 94 50L84 84L80 116H40L36 84Z', 'limb', { dx: 5, dy: 2 })}${joint('lats-belly', k, meat('M22 50C36 46 50 50 60 56C70 50 84 46 98 50C102 72 86 92 67 103Q60 107 53 103C34 92 18 72 22 50Z', k, 'M28 62Q44 78 56 100M34 54Q50 70 60 92M92 62Q76 78 64 100M86 54Q70 70 60 92') + layer([[28, 50, 24], [68, 50, 24]], k) + shine('M28 66Q26 60 28 55.5', k))}${F(60, 69, k, { r: 9.5, g: 27 })}</g>`) + web(27, 17, .8, k, 0);
+    } },
+    upper_back: { name: 'Upper back', line: 'The kite between your shoulders. Shrugs a lot.', draw(k) {
+      return solid(ell(60, 19, 14, 15), 'limb', { dx: 4, dy: 3 }) + solid('M22 56H98L88 112H32Z', 'limb', { dx: 5, dy: 2 }) +
+        joint('upper_back-body', k, `<g transform="translate(0 5)">${limb('M17 56L10 92', 18) + limb('M103 56L110 92', 18)}${solid('M8 60Q8 42 34 40H86Q112 42 112 60L98 76H22Z', 'limb', { dx: 4, dy: 4 })}${joint('upper_back-belly', k, meat('M51 27H69C71 39 88 40 102 47C98 66 74 72 65 100Q60 108 55 100C46 72 22 66 18 47C32 40 49 39 51 27Z', k, 'M26 50Q44 56 57 74M34 46Q50 50 60 64M94 50Q76 56 63 74M86 46Q70 50 60 64M60 78V102') + layer([[22, 45, 28, -1], [70, 45, 28, -1]], k) + shine('M27 48Q35 43.5 43 42', k))}${F(60, 53, k, { r: 9.5, g: 27 })}</g>`) + web(96, 82, .8, k, 90);
+    } },
+    shoulders: { name: 'Shoulders', line: 'Lifts its arm like it knows the answer.', draw(k) {
+      return limb('M17 44V26', 19) + solid(ell(17, 15, 12.5, 13.5), 'limb', { dx: 3, dy: 3 }) + solid('M0 50Q2 38 20 37H58V84L54 112H4L0 84Z', 'limb', { dx: 4, dy: 2 }) +
+        joint('shoulders-arm', k, limb('M74 56L77 84', 20) + fist(78, 90, k, 11)) + joint('shoulders-belly', k, meat('M32 64C30 36 46 22 66 22C88 22 100 42 97 72C96 82 86 84 78 78C64 68 46 78 32 64Z', k, 'M44 32Q42 50 50 68M62 25Q60 48 68 70M80 29Q80 52 86 76') + layer([[44, 28, 42, 7]], k) + shine('M39 50Q40 36 52 30', k)) + F(64, 47, k, { r: 9.5, g: 25, mw: 17, my: 7 }) + web(58, 78, .9, k, 90);
+    } },
+    biceps: { name: 'Biceps', line: 'Curls to get your attention. It always worked before.', draw(k) {
+      return `<g transform="translate(2 6)">` + joint('biceps-arm', k, rot(32, 76, 88, limb('M76 88V44', 21) + fist(76, 36, k, 13))) + limb('M12 90H76', 25) + knob(76, 88) + joint('biceps-belly', k, meat('M8 86C8 52 26 42 42 42C60 42 72 58 74 86Q42 92 8 86Z', k, 'M16 80Q20 56 36 46M28 84Q32 60 44 46M42 85Q46 64 52 48M56 84Q58 70 60 56') + layer([[22, 46, 40, 5]], k) + shine('M17 68Q20 53 32 49', k)) + F(41, 63, k, { r: 9.5, g: 25, mw: 17 }) + web(64, 92, .8, k, 20) + '</g>';
+    } },
+    triceps: { name: 'Triceps', line: 'Lives behind the arm. Pushes back.', draw(k) {
+      return `<g transform="translate(0 6)">` + joint('triceps-arm', k, limb('M48 34V76', 20) + fist(48, 84, k, 12)) + joint('triceps-belly', k, meat('M58 38C58 74 74 88 90 88C106 88 117 70 116 38Q88 30 58 38Z', k, 'M66 42Q68 64 82 82M78 42Q80 64 90 84M92 42Q94 64 98 84M106 42Q108 60 106 76')) + limb('M48 32H108', 24) + knob(48, 33) + layer([[62, 20, 48]], k) + F(87, 57, k, { r: 9.5, g: 25, mw: 17, my: 7 }) + web(57, 44, .8, k, 10) + '</g>';
+    } },
+    abdominals: { name: 'Abs', line: 'Six little cushions that fold when they crunch.', draw(k) {
+      const row = (y, h, x = 0) => [[33 + x, 'M'], [61, 'N']].map(([X]) => meat(rr(X, y, 26 - x, h, 8), k, '', { dx: 3, dy: 4 })).join('');
+      return solid('M14 4H106Q94 34 95 58Q97 84 102 112H18Q23 84 25 58Q26 34 14 4Z', 'limb', { dx: 6, dy: 0 }) + row(66, 22, 1) + joint('abdominals-mid', k, row(41, 24)) + joint('abdominals-top', k, row(9, 31) + layer([[35, 9, 22], [63, 9, 22]], k) + shine('M37 21Q37 14 44 14', k) + E(46, 25, -1, k) + E(74, 25, 1, k)) + joint('abdominals-mid', k, mouth(60, 52, 20, k)) +
+        `<path d="M20 97Q60 104 100 97L102 113H18Z" fill="${c('iron')}"/>` + line('M21 99Q60 106 99 99', 'steel', 3) + web(98, 40, .8, k, 90);
+    } },
+    lower_back: { name: 'Lower back', line: 'Bows down, stands up, says nothing about the bags you carried.', draw(k) {
+      const ry = 74;
+      return limb(`M38 ${ry - 9}L47 86L36 100`, 23) + shoe(35, 110, 1) + '<g transform="translate(0 -9)">' + joint('lower_back-body', k, rot(-22, 38, ry, solid(ell(103, 68, 12, 12.5), 'limb', { dx: 3, dy: 3 }) + solid(rr(24, 54, 70, 36, 17), 'limb', { dx: 0, dy: 7 }) + meat('M22 72C20 48 34 38 52 38C70 38 80 50 80 66C78 80 66 82 50 82C34 84 24 84 22 72Z', k, 'M28 62Q50 50 76 58M26 72Q50 62 78 70M32 79Q52 74 70 78') + layer([[32, 43, 38, 4]], k) + shine('M28 60Q31 47 43 44', k) + rot(38, 51, 58, F(51, 55, k, { r: 9.5, g: 24, mw: 16, my: 7 })))) + '</g>' + web(58, 84, .9, k, 20);
+    } },
+    glutes: { name: 'Glutes', line: 'Two halves that agree on everything, except you leaving.', draw(k) {
+      return limb('M37 84V118M83 84V118', 28) + solid('M32 2H88Q86 20 100 50H20Q34 20 32 2Z', 'limb', { dx: 5, dy: 0 }) + solid('M25 32Q60 40 95 32L110 66L104 104Q84 109 64 104L60 90L56 104Q36 109 16 104L10 66Z', 'iron', { dx: 4, dy: 3 }) + line('M26 34Q60 42 94 34', 'steel', 3) +
+        joint('glutes-left', k, meat('M59.5 40C44 26 12 34 12 66C12 90 40 100 59.5 84Z', k, 'M20 54Q38 50 57 70M17 68Q34 66 54 82M34 40Q48 44 58 56') + layer([[20, 41, 34, 4]], k) + shine('M19 62Q21 48 33 43', k) + E(38, 62, -1, k, 10.5)) + joint('glutes-right', k, meat('M60.5 40C76 26 108 34 108 66C108 90 80 100 60.5 84Z', k, 'M100 54Q82 50 63 70M103 68Q86 66 66 82M86 40Q72 44 62 56') + layer([[66, 41, 34, 4]], k) + E(82, 62, 1, k, 10.5)) + web(52, 94, .8, k, 45);
+    } },
+    quadriceps: { name: 'Quads', line: 'Kicks out from the seat. Remembers every stair.', draw(k) {
+      return tube('M22 76V106M8 107H40', 8) + solid(rr(-4, 68, 58, 13, 6), 'iron', { dx: 0, dy: 4 }) + joint('quadriceps-shin', k, limb('M68 56V88', 21) + shoe(66, 107, 1)) + limb('M8 57H68', 27) + knob(68, 55, 5.5) + joint('quadriceps-belly', k, meat('M2 54C0 24 18 12 36 12C56 12 74 28 74 52Q40 60 2 54Z', k, 'M8 46Q14 26 30 16M22 52Q28 28 40 16M38 54Q46 32 50 18M54 53Q60 38 62 28') + layer([[16, 16, 42, 5]], k) + shine('M9 38Q12 24 25 19', k)) + F(37, 34, k, { r: 9.5, g: 25, mw: 17 }) + web(52, 66, .8, k, 0);
+    } },
+    hamstrings: { name: 'Hamstrings', line: 'Behind the thigh. Kicks its own heel up.', draw(k) {
+      return joint('hamstrings-shin', k, rot(-20, 42, 60, limb('M42 60V90', 20) + shoe(45, 107, -1))) + limb('M42 14V60', 27) + `<path d="M26 0H58Q74 2 78 14L60 22H25Z" fill="${c('iron')}"/>` + knob(41, 61, 5.5) + joint('hamstrings-belly', k, meat('M46 14C82 10 101 24 100 40C98 56 72 66 48 62Q40 38 46 14Z', k, 'M52 20Q80 20 94 34M50 32Q74 32 90 44M50 44Q68 46 80 54M50 54Q60 56 68 59') + layer([[56, 15, 34, 1]], k)) + F(71, 34, k, { r: 9.5, g: 25, mw: 16, my: 7 }) + web(33, 66, .8, k, 90);
+    } },
+    calves: { name: 'Calves', line: 'Stands on tiptoe to see if you are coming.', draw(k) {
+      return solid(rr(2, 96, 62, 13, 4), 'green', { dx: 3, dy: 4 }) + joint('calves-foot', k, shoe(48, 96, -1)) + joint('calves-leg', k, limb('M20 10L44 16V78', 21) + knob(42, 17, 5.5) + joint('calves-belly', k, meat('M46 16C82 14 101 28 99 44C96 62 68 66 54 82Q46 84 46 76Q42 44 46 16Z', k, 'M52 22Q80 22 94 38M50 34Q74 34 88 50M50 46Q66 48 74 58M50 60Q58 60 62 66') + layer([[56, 17, 32, 1]], k)) + F(71, 38, k, { r: 9.5, g: 25, mw: 16, my: 7 })) + web(56, 74, .9, k, 0);
+    } }
+  };
+  for (const id in MUSCLES) CAST['muscle-' + id] = Object.assign(MUSCLES[id], { muscle: true });
+
   /* ---------- casting: which character plays an exercise ---------- */
   const norm = s => String(s || '').toLowerCase().replace(/[‐-―]/g, '-').replace(/[^a-z0-9()+ -]/g, '').replace(/-/g, ' ');
   // 1. names that are a piece of equipment, whatever the category says
@@ -264,13 +349,15 @@
   const esc = s => String(s).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
   function svg(o = {}) {
     if (typeof o === 'string') o = { id: o };
-    const id = CAST[o.id] ? o.id : o.title ? cast(o).id : 'box', mood = MOODS[o.mood] ? o.mood : 'hurt', size = o.size || 52, tier = o.tier || tierFor(size);
+    const id = CAST[o.id] ? o.id : CAST['muscle-' + o.muscle] ? 'muscle-' + o.muscle : o.title ? cast(o).id : 'box', mood = MOODS[o.mood] ? o.mood : 'hurt', size = o.size || 52, tier = o.tier || tierFor(size);
     const kg = Number.isFinite(o.kg) && o.kg > 0 ? o.kg : null;
-    const k = { mood, tier, kg, p: MOODS[mood].p, lean: MOODS[mood].lean, dust: dustLevel(o.weeks), crew: o.crew, crewKg: o.crewKg };
-    const floor = tier === 'l' && !['straps', 'pullup', 'barbell'].includes(id) && o.floor !== false ? `<ellipse cx="60" cy="110" rx="50" ry="5" fill="${c('floor')}"/>` : '';
+    const k = { mood, tier, kg, p: MOODS[mood].p, lean: MOODS[mood].lean, dust: o.stranger ? 0 : dustLevel(o.weeks), crew: o.crew, crewKg: o.crewKg };
+    const floor = tier === 'l' && !['straps', 'pullup', 'barbell'].includes(id) && !/^muscle-(?!lower|quad|calv)/.test(id) && o.floor !== false ? `<ellipse cx="60" cy="110" rx="50" ry="5" fill="${c('floor')}"/>` : '';
     const a11y = o.label ? `role="img" aria-label="${esc(o.label)}"` : 'aria-hidden="true"';
-    return `<svg class="av av-${tier}${o.still ? '' : ' av-live'}" viewBox="0 0 120 120" width="${size}" height="${size}" ${a11y} focusable="false">${floor}${CAST[id].draw(k)}</svg>`;
+    return `<svg class="av av-${tier}${CAST[id].muscle ? ` av-mu av-${mood}` : ''}${o.still ? '' : ' av-live'}" viewBox="0 0 120 120" width="${size}" height="${size}" ${a11y} focusable="false">${floor}${CAST[id].draw(k)}${o.stranger && CAST[id].muscle ? sticker(k) : ''}</svg>`;
   }
-  root.ExAvatars = { svg, cast, load, bellColour, dustLevel, tierFor, moods: MOODS, characters: ORDER.map(id => ({ id, name: CAST[id].name, line: CAST[id].line })) };
+  // run the movement again, for example after a tap
+  function play(el) { const e = el && (el.matches('.av') ? el : el.querySelector('.av')); if (!e) return; e.classList.remove('av-live'); e.getBoundingClientRect(); e.classList.add('av-live'); }
+  root.ExAvatars = { svg, play, cast, load, bellColour, dustLevel, tierFor, moods: MOODS, characters: ORDER.map(id => ({ id, name: CAST[id].name, line: CAST[id].line })), muscles: Object.keys(MUSCLES).map(m => ({ id: 'muscle-' + m, muscle: m, name: MUSCLES[m].name, line: MUSCLES[m].line })), joints: JOINTS, rest: REST };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.ExAvatars;

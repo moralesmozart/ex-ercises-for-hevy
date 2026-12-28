@@ -118,12 +118,12 @@ export async function history({ signal, onProgress = () => {} } = {}) {
   workouts = workouts.filter(w => Number.isFinite(w.start));
   // Names and units make the messages better, but the chats still work without them.
   const optional = p => p.catch(e => { if (signal?.aborted || e.code === 'signed_out') throw e; return null; });
-  const known = old?.templates || {}, missing = Object.keys(names).some(t => !known[t]);
+  const known = old?.templates || {}, missing = Object.keys(names).some(t => !known[t]?.[3]);
   const [list, user] = await Promise.all([
     missing ? optional(pages('exercise_templates', 100, 'exercise_templates', signal)) : null,
     optional(get('user/info', {}, signal))
   ]);
-  const templates = list ? Object.fromEntries(list.filter(t => names[t.id]).map(t => [t.id, [t.type, t.equipment, t.primary_muscle_group]])) : known;
+  const templates = list ? Object.fromEntries(list.filter(t => names[t.id]).map(t => [t.id, [t.type, t.equipment, t.primary_muscle_group, t.secondary_muscle_groups || []]])) : known;
   const h = { v: 2, id, synced: began - 10 * 6e4, unit: user?.data?.weight_unit === 'lbs' ? 'lbs' : user ? 'kg' : old?.unit || 'kg', names, templates, workouts };
   store(h);
   return h;

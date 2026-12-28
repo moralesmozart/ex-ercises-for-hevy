@@ -1,4 +1,7 @@
 // Made-up training data, for looking around without a Hevy account.
+import { muscleChat } from './copy.js';
+import { ideas } from './muscles.js';
+
 export const TODAY = Date.parse('2026-12-23T12:00');
 const D = s => Date.parse(s + 'T12:00');
 const EQ = { 'Bicep Curl': 'dumbbell', 'Hammer Curl': 'dumbbell', 'Overhead Press': 'barbell', 'Barbell Row': 'barbell', 'Romanian Deadlift': 'barbell', 'Hip Thrust': 'barbell' };
@@ -51,6 +54,12 @@ const exes = [
     open: ['hey stranger', 'Nine Mondays in a row. Then 16 March happened. I waited by the bench.'],
     ask: [['It’s not you, it’s my legs', 'I KNOW it’s your legs. That was the whole point of us.'], ['I met someone. Leg Press.', 'The one who lets you SIT DOWN?']], back: 'Same bench. Bring water, and possibly a chair.', stay: 'Fine. But the stairs will always remind you of me.' }
 ];
+// The same words as with a real account: Abs left with the ab wheel, and Lower back was never invited.
+const muscles = () => [
+  { kind: 'muscle', m: 'abdominals', name: 'Abs', sessions: 13, first: D('2026-07-06'), last: D('2026-09-23'), without: 41, cardio: 0, others: [], ideas: [],
+    back: [{ name: 'Cable Crunch', equipment: 'machine', muscle: 'abdominals', helps: ['abdominals'], sessions: 9, last: D('2026-09-09'), best: [35, 12] }, { name: 'Ab Wheel', equipment: 'other', muscle: 'abdominals', helps: ['abdominals'], sessions: 4, last: D('2026-09-23'), best: [null, 12] }] },
+  { kind: 'stranger', m: 'lower_back', name: 'Lower back', since: D('2025-11-03'), total: 152, back: [], ideas: ideas('lower_back', new Set(['machine'])) }
+];
 const setups = [
   { id: 'john-legs', n: 'John’s leg day', who: 'John', via: 'John tagged you', a: 'john', day: '2026-12-19', len: 64, note: 'Leg day with @you. Never again.',
     ex: [{ n: 'Leg Press', s: 3, t: [140, 10], me: [120, 10] }, { n: 'Romanian Deadlift', s: 3, t: [70, 8], me: [55, 8] }, { n: 'Hip Thrust', s: 3, t: [90, 10], me: null }],
@@ -63,6 +72,7 @@ const setups = [
 export const chats = () => [
   ...still.map(x => ({ ...x, g: 'still', u: x.f, day: D(x.day), eq: EQ[x.n] })),
   ...ruts.map(x => ({ ...x, g: 'still', rut: 1, day: D(x.day), recent: x.recent?.map(([d, ...reps]) => ({ start: D(d), rows: reps.map(r => [x.kg, r]) })) })),
+  ...muscles().map(f => muscleChat(f, 'kg')),
   ...exes.map(x => ({ ...x, g: 'ex', first: D(x.first), last: D(x.last), eq: EQ[x.n] })),
   ...setups.map(x => ({ ...x, g: 'set', day: D(x.day), ex: x.ex.map(e => ({ ...e, eq: EQ[e.n] })) }))
 ];

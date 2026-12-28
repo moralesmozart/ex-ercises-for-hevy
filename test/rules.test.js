@@ -53,13 +53,13 @@ test('an ex needs 10 trainings and three times its usual gap', () => {
   assert.equal(run([...everyFifth, ...times(15, null)]).exes.length, 1);
 });
 test('a holiday never makes an ex', () => assert.equal(run(times(8, [[50, 8]]), 'weight_reps', 40).exes.length, 0));
-test('no history at all', () => assert.deepEqual(analyse({ workouts: [], names: {}, templates: {} }, NOW), { still: [], exes: [], couples: [], total: 0, first: null }));
+test('no history at all', () => assert.deepEqual(analyse({ workouts: [], names: {}, templates: {} }, NOW), { still: [], exes: [], muscles: [], couples: [], total: 0, first: null }));
 test('every message from a full history reads properly in both units', () => {
   const names = {}, workouts = lifter({ now: NOW }).map(w => compact(w, names));
   for (const templates of [{}, { BENCH: ['weight_reps', 'barbell', 'chest'], RUN: ['distance_duration', 'none', 'cardio'] }]) {
     const r = analyse({ workouts, names, templates }, NOW);
     assert.deepEqual(r.still.map(f => f.t || f.kind), ['PRESS', 'CURL', 'training', 'training']);
-    assert.deepEqual(r.exes.map(f => f.t).sort(), ['MINE', 'RUN', 'SPLIT', 'WHEEL']);
+    assert.deepEqual(r.exes.map(f => f.t).sort(), ['CALF', 'MINE', 'RDL', 'RUN', 'SPLIT', 'WHEEL']);
     for (const unit of ['kg', 'lbs']) for (const x of [...r.still.filter(f => f.t).map(f => stillChat(f, unit)), ...r.still.filter(f => !f.t).map(f => trainingChat(f, unit)), ...r.exes.map(f => exChat(f, unit))])
       assert.doesNotMatch(JSON.stringify([x.open, x.ask, x.q0, x.facts, x.gap, x.back, x.stay].filter(v => v !== undefined)), /undefined|null|NaN|Infinity|\[object/, x.n);
   }

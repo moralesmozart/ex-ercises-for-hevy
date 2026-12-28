@@ -1,5 +1,6 @@
 // What the equipment says. Every line is written in advance, and every number in it comes from the log.
 import { day, inUnit, plural, span, list } from './format.js';
+import { MUSCLES } from './muscles.js';
 
 const pick = (a, seed) => a[[...String(seed)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % a.length];
 
@@ -55,6 +56,46 @@ export function exChat(f, unit, answer) {
     id: `ex-${f.t}-${new Date(f.last).toISOString().slice(0, 10)}`, g: 'ex', ...e, eq: f.equipment, mg: f.muscle, timed: !f.best,
     gap: span(f.first, f.last), open: [line(e), second], ask: [own, pick(EXCUSES, f.t + f.name)(e)], back, stay
   };
+}
+
+// ---------- exes: a whole muscle. The joke is always about the relationship, never about the person's body.
+// opening line, an excuse with its answer, coming back, staying apart
+const FLESH = {
+  chest: ['We used to be so close. Right at the heart of things.', ['I needed some distance', 'You pushed me away. That WAS the exercise.'], 'Bring it in. I’ve missed this.', 'OK. I’m glad I got that off me.'],
+  shoulders: ['You used to lean on me.', ['You were carrying too much', 'I was carrying it FOR you.'], 'Up we go. I’ve missed the view.', 'I’ll just shrug it off. No, wait. That’s Upper back’s job.'],
+  triceps: ['I was behind you the whole time. You never looked back.', ['I thought you were with Biceps', 'We share an arm. We are NOT together.'], 'I’ll drop everything. Straight away.', 'I’ll stay back here, then. As usual.'],
+  lats: ['I thought we were pulling in the same direction.', ['You kept dragging me down', 'It’s called a pulldown. It’s in the name.'], 'Reach up. I’ll meet you halfway.', 'Fine. I’ll wing it.'],
+  upper_back: ['I had your back. I AM your back. Hello?', ['I couldn’t see you', 'Nobody can see me. It’s about TRUST.'], 'Turn around. I’m right here.', 'Go on, talk about me behind your back.'],
+  biceps: ['We had our ups and downs. I liked both.', ['It was getting repetitive', 'Those were REPS. They’re supposed to.'], 'Elbows in. We’ll pick up where we left off.', 'I’ll curl up by myself.'],
+  quadriceps: ['There are four of us, and you forgot every single one.', ['You made the stairs awkward', 'The stairs were always awkward.'], 'We took a vote. Four in favour.', 'We took a vote. We’re hurt. Four to nil.'],
+  hamstrings: ['You can’t see me from the front. Is that what this is?', ['I never knew you were unhappy', 'I was right behind you. You could have asked.'], 'Slowly at first. We’ve both been through a lot.', 'I’ll be back here. Behind you. Emotionally as well.'],
+  glutes: ['I sat with this for a while. Then I got tired of sitting.', ['I took you for granted', 'Everyone does. They sit down and never call.'], 'I’m up. I’m UP.', 'Then I’ll sit this one out.'],
+  calves: ['I’ve been down here the whole time.', ['I was going to do you at the end', 'It was always “at the end”. The end never came.'], 'I’m already on my toes.', 'I’ll keep a low profile.'],
+  abdominals: ['We used to be at the centre of everything.', ['You were always so tense', 'You ASKED me to be tense.'], 'Brace yourself. That’s not a threat, it’s the exercise.', 'I’ll hold it together. It’s what I do.'],
+  lower_back: ['I supported you through everything.', ['I leaned on you too much', 'I didn’t mind. A thank-you would have been nice.'], 'Easy does it. No dramatic gestures.', 'I’ll be here, quietly holding things up.']
+};
+const HURT = ['I got hurt', 'Then rest, really. Tell me it’s on purpose and I’ll stop asking.'];
+const iso = d => new Date(d).toISOString().slice(0, 10);
+
+export function muscleChat(f, unit, answer) {
+  const never = f.kind === 'stranger', many = /s$/.test(f.name), [line, own, back, stay] = FLESH[f.m], also = (f.others || []).map(o => o.name);
+  const all = never ? [f] : [f, ...f.others], share = b => list(b.helps.map(m => MUSCLES[m].n));
+  const picks = f.back.length ? f.back.map(b => ({ n: b.name, eq: b.equipment, mg: b.muscle, timed: !b.best, w: b.best || [null, null],
+    d: `You did it ${plural(b.sessions, 'time')}, last on ${day(b.last, 1)}. For ${share(b)}.` }))
+    : f.ideas.map(i => ({ n: i.name, eq: i.equipment, mg: i.muscle, timed: i.timed, fresh: true, w: [null, 10], d: `New to you. For ${f.name}.` }));
+  const base = { id: never ? `mu-new-${f.m}` : `mu-${f.m}-${iso(f.last)}`, keys: all.map(o => `${o.m}:${never ? 'new' : iso(o.last)}`), g: 'ex', mu: f.m, never, n: f.name, also, picks, w: [null, null], back, stay };
+  const woke = answer?.snoozed && `You snoozed me on ${day(answer.snoozed)}. I set an alarm.`, idea = picks[0].n;
+  if (never) return { ...base, t: f.total, s: 0,
+    open: [woke || `Hi. I don’t think we’ve met. I’m ${many ? 'your ' : ''}${f.name}.`, `${f.total} trainings in your Hevy, and nobody introduced us. No hard feelings. You can’t ghost someone you never met.`, `How about ${idea}? Just to say hello.`],
+    ask: [['I didn’t know you were there', 'I’m attached to you. Physically.'], ['I train you outside Hevy', 'Oh! Then we HAVE met. Tell me it’s on purpose and I’ll stop introducing myself.']],
+    back: 'Nice to finally meet you.', stay: 'No rush. I’m not going anywhere.', fine: 'Fair enough. I’ll wave if I see you around.',
+    facts: [['Trainings we looked at', f.total], ['First one', day(f.since, 1)], [`Exercises that work ${f.name}`, 'None in your Hevy']] };
+  return { ...base, s: f.sessions, t: f.without, first: f.first, last: f.last, gap: span(f.first, f.last),
+    open: [woke || line, `${plural(f.sessions, 'training')} together. You’ve trained ${plural(f.without, 'time')} since ${day(f.last)}, and we’ve hardly seen each other.${also.length ? ` ${list(also)} ${also.length > 1 || /s$/.test(also[0]) ? 'are' : 'is'} here too. We talked.` : ''}`,
+      f.back.length ? `Remember ${idea}? That was our thing.` : `We could start with ${idea}. Small steps.`],
+    ask: [own, f.cardio ? ['But I do cardio', `I know. ${plural(f.cardio, 'time')} since then. I’m happy for you both. It’s just not the same.`] : ['I’ve been busy', `Busy? You’ve trained ${plural(f.without, 'time')} since.`], HURT],
+    fine: 'Understood. I won’t ask why, and I won’t ask again. Look after yourself.',
+    facts: [['First training together', day(f.first, 1)], ['Last one', day(f.last, 1)], ['Trainings together', f.sessions], ['Trainings since', f.without], ...f.others.map(o => [o.name, `Last on ${day(o.last, 1)}`]), ...(f.cardio ? [['Cardio since', plural(f.cardio, 'time')]] : [])] };
 }
 
 // ---------- still together: blanks and odd numbers

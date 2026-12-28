@@ -11,6 +11,7 @@ const set = (weight_kg, reps, type = 'normal') => ({ index: 0, type, weight_kg, 
 const TEMPLATES = [
   ['BENCH', 'Bench Press (Barbell)', 'weight_reps', 'barbell', 'chest'], ['PRESS', 'Leg Press (Machine)', 'weight_reps', 'machine', 'quadriceps'], ['CURL', 'Bicep Curl (Dumbbell)', 'weight_reps', 'dumbbell', 'biceps'],
   ['PULLUP', 'Pull Up', 'reps_only', 'none', 'lats'], ['WHEEL', 'Ab Wheel', 'reps_only', 'other', 'abdominals'], ['SPLIT', 'Bulgarian Split Squat', 'weight_reps', 'dumbbell', 'quadriceps'], ['RUN', 'Running', 'distance_duration', 'none', 'cardio'],
+  ['CALF', 'Standing Calf Raise (Machine)', 'weight_reps', 'machine', 'calves'], ['RDL', 'Romanian Deadlift (Barbell)', 'weight_reps', 'barbell', 'hamstrings', ['glutes', 'lower_back']],
   ['MINE', '<img src=x onerror=alert(1)> & "row"', 'weight_reps', 'machine', 'upper_back']
 ];
 const title = id => TEMPLATES.find(t => t[0] === id)[1];
@@ -24,6 +25,8 @@ export function lifter({ workouts = 60, messy = true, now = Date.now() } = {}) {
     if (i % 2) add('CURL', [set(18, 10), set(messy && left === 2 ? 180 : 18, 10), set(18, 9)]);
     else add('PRESS', [120, 120, 120].map(w => set(w, messy && left === 1 ? null : 10)));
     if (messy && i < 30 && i % 3 === 0) add('SPLIT', [set(20, 8), set(20, 8)]);
+    if (messy && i < 30 && i % 2 === 0) add('CALF', [set(60, 12), set(60, 12)]);
+    if (messy && i < 28 && i % 4 === 0) add('RDL', [set(70, 8), set(70, 8)]);
     if (messy && i < 20 && i % 4 === 0) add('WHEEL', [set(null, 12)]);
     if (messy && i < 25 && i % 5 === 0) add('RUN', [{ ...set(null, null), duration_seconds: 1200, distance_meters: 3000 }]);
     if (messy && i < 28 && i % 2 === 0) add('MINE', [set(50, 10)]);
@@ -55,7 +58,7 @@ export class FakeHevy {
       case '/v1/workouts': return paged('workouts', this.workouts);
       case '/v1/workouts/count': return send({ workout_count: this.workouts.length });
       case '/v1/workouts/events': return paged('events', this.events);
-      case '/v1/exercise_templates': return paged('exercise_templates', TEMPLATES.map(([id, title, type, equipment, primary_muscle_group]) => ({ id, title, type, equipment, primary_muscle_group, secondary_muscle_groups: [], is_custom: false })));
+      case '/v1/exercise_templates': return paged('exercise_templates', TEMPLATES.map(([id, title, type, equipment, primary_muscle_group, secondary_muscle_groups = []]) => ({ id, title, type, equipment, primary_muscle_group, secondary_muscle_groups, is_custom: false })));
       case '/v1/user/info': return send({ data: { id: 'user-1', username: 'jane_lifts', weight_unit: this.unit } });
     }
     return send({}, 404);
