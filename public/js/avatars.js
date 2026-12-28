@@ -245,9 +245,9 @@
   // how contracted each mood rests, from 0 (let go) to 1 (squeezing)
   const REST = { annoyed: .3, hurt: 0, nostalgic: .2, hopeful: .55, happy: 1, over: .1 };
   function joint(name, k, inner) {
-    // The stylesheet's transform-origin applies to this attribute too, so the pivot must not be added here.
-    const j = JOINTS[name], q = REST[k.mood], sc = j.sx || j.sy ? `scale(${f3(1 + (j.sx || 0) * q)} ${f3(1 + (j.sy || 0) * q)})` : '';
-    return `<g class="mj mj-${name}" transform="translate(${f1((j.x || 0) * q)} ${f1((j.y || 0) * q)}) rotate(${f1((j.r || 0) * q)}) ${sc}">${inner}</g>`;
+    // the pivot is transform-origin, here and in the stylesheet, so never add it to the transform as well
+    const j = JOINTS[name], q = REST[k.mood], [x, y] = j.o, sc = j.sx || j.sy ? `scale(${f3(1 + (j.sx || 0) * q)} ${f3(1 + (j.sy || 0) * q)})` : '';
+    return `<g class="mj mj-${name}" transform-origin="${x} ${y}" transform="translate(${f3((j.x || 0) * q)} ${f3((j.y || 0) * q)}) rotate(${f3((j.r || 0) * q)}) ${sc}">${inner}</g>`;
   }
   const f3 = n => +n.toFixed(3);
   const limb = (d, w) => tube(d, w, 'limb');
