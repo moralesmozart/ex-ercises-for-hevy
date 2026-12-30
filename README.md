@@ -4,7 +4,7 @@ You train and you log, but are you getting anywhere? Connect your [Hevy](https:/
 
 - **Still together:** exercises you still do. You're stuck at the same weight, a number looks odd (a 180 kg bicep curl), or your training changed.
 - **Exes:** exercises and muscles that slipped out of your training. Bring them back, or snooze them for a month.
-- **Set-ups:** you trained with a friend and only they logged it. Swap in your numbers and it's yours too. Sample data only for now.
+- **Set-ups:** you trained with a friend and only they logged it. They send you a link, you put in your own numbers, and you copy the result. No account needed to open one.
 
 Independent, not made by Hevy. The jokes are written in advance, with no AI.
 
@@ -22,11 +22,18 @@ The app connects to Hevy, reads the history and builds the chats from it. It is 
 | `public/js/rules.js` | Decides what counts as odd, stuck or an ex |
 | `public/js/changes.js` | Notices when the training changed, and compares the exercises that stayed |
 | `public/js/muscles.js` | Knows which exercise works which muscle, and which muscles were forgotten |
+| `public/js/link.js` | Packs one workout into a link, and checks a link that comes in |
 | `public/js/copy.js` | What each character says |
 | `public/js/app.js` | Screens and chats |
 | `public/js/avatars.js` | Draws the characters |
 
 The history is kept in the person's own browser. There is no database.
+
+## Set-ups by link
+
+The workout travels inside the link, after the `#`. Browsers don't send that part to a server, so nobody but the people with the link can see it. It holds the date, length, exercise names and working sets of one workout, plus a first name if the sender adds one.
+
+A link can be edited by anyone, so `link.js` treats it as untrusted: it limits the size, drops anything that isn't a sensible number or plain text, and the page shows all of it as text. Set-ups someone opens are kept in their own browser.
 
 ## When a training changed
 

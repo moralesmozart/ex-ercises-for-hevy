@@ -136,6 +136,20 @@ export function changeChat(f, unit, answer, ex) {
   };
 }
 
+// ---------- set-ups: a friend's workout that came by link. `mine` finds your own last set of an exercise.
+export function setupChat(s, id, unit, mine) {
+  const from = s.who || 'Your friend', what = s.title || 'workout', n = `${from}’s ${what}`;
+  return {
+    id, g: 'set', link: 1, n, who: from, via: `${from} sent you a link`, day: s.start, len: s.mins,
+    ex: s.ex.map(e => {
+      const top = e.sets.reduce((a, b) => (b[0] || 0) > (a[0] || 0) ? b : a, e.sets[0] || [null, null]), me = mine(e);
+      return { n: e.n, eq: e.eq, mg: e.mg, s: e.sets.length, t: top, sets: e.sets, timed: !e.sets.length, bw: e.sets.length > 0 && e.sets.every(r => r[0] == null), me: me && [inUnit(me[0], unit), me[1]] };
+    }),
+    open: [`Hi! I’m ${s.who ? n : `your friend’s ${what}`}, from ${day(s.start)}. We came by link. Very modern.`, `${plural(s.ex.length, 'exercise')}${s.mins ? `, ${plural(s.mins, 'minute')}` : ''}. Were you there, or shall we meet properly?`],
+    no: `Ouch. I’ll tell ${s.who || 'your friend'} you had a headache.`
+  };
+}
+
 // ---------- still together, but in a rut. The log shows what happened, not why, so they ask instead of judging.
 export function rutChat(f, unit, answer) {
   const w = `${inUnit(f.kg, unit)} ${unit}`, top = f.rows.filter(r => r[0] === f.kg), reps = Math.max(...top.map(r => r[1])), sets = f.rows.length;

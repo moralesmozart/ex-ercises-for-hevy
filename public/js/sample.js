@@ -69,6 +69,11 @@ const setups = [
     open: ['Nora sent me. I’m a pull day. I pull.', 'Fair warning: Barbell Row is coming too. I heard you two have history.'], no: 'Cool. Cool cool cool. I’ll just pull myself together.' }
 ];
 
+// Your own workout, to try sharing one.
+export const mine = {
+  unit: 'kg', names: { a: 'Leg Extension', b: 'Hip Thrust', c: 'Seated Leg Curl', d: 'Calf Raise' }, templates: { a: ['', 'machine'], b: ['', 'barbell'], c: ['', 'machine'], d: ['', 'machine'] },
+  workouts: [{ title: 'Leg day', start: D('2026-12-17'), mins: 58, ex: [['a', 45, 12], ['b', 90, 10], ['c', 35, 12], ['d', 60, 15]].map(([t, kg, reps]) => ({ t, s: Array.from({ length: 3 }, () => ['normal', kg, reps]) })) }]
+};
 export const chats = () => [
   ...still.map(x => ({ ...x, g: 'still', day: D(x.day), eq: EQ[x.n] })),
   ...ruts.map(x => ({ ...x, g: 'still', rut: 1, day: D(x.day), recent: x.recent?.map(([d, ...reps]) => ({ start: D(d), rows: reps.map(r => [x.kg, r]) })) })),
