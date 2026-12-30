@@ -1647,3 +1647,33 @@ input[type="number"] {
   border: 0;
   padding: 0;
 }
+.why {
+  margin: 0;
+  display: block;
+  font-size: 15px;
+}
+.why dt {
+  color: var(--soft);
+  font-size: 14px;
+}
+.why dd {
+  margin: 2px 0 12px;
+  text-align: start;
+  font-weight: 400;
+}
+.why dd:last-child {
+  margin: 2px 0 0;
+}
+.it small {
+  display: block;
+  color: var(--soft);
+  font-size: 13px;
+}
+.tb.mini.kept > div.it,
+.tb.mini.kept > .hd:has(+ .it) {
+  grid-template-columns: minmax(0, 1.2fr) auto minmax(98px, auto);
+  gap: 10px;
+}
+.kept small {
+  white-space: nowrap;
+}

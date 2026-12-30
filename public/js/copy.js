@@ -1,5 +1,5 @@
 // What the equipment says. Every line is written in advance, and every number in it comes from the log.
-import { day, inUnit, plural, span, list } from './format.js';
+import { day, inUnit, lighter, plural, span, list } from './format.js';
 import { MUSCLES } from './muscles.js';
 
 const pick = (a, seed) => a[[...String(seed)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % a.length];
@@ -54,7 +54,9 @@ export function exChat(f, unit, answer) {
   const second = answer?.snoozed ? `You snoozed me on ${day(answer.snoozed)}. I set an alarm.` : pick(FACTS, f.t)(e, unit);
   return {
     id: `ex-${f.t}-${new Date(f.last).toISOString().slice(0, 10)}`, g: 'ex', ...e, eq: f.equipment, mg: f.muscle, timed: !f.best,
-    gap: span(f.first, f.last), open: [line(e), second], ask: [own, pick(EXCUSES, f.t + f.name)(e)], back, stay
+    gap: span(f.first, f.last), open: [line(e), second],
+    why: !f.cover ? 'Dropping an exercise can be a good choice. It’s only worth a look if you didn’t mean to.' : f.cover.by ? `${f.cover.by} still works your ${f.cover.muscle}, so this may be fine. It’s only worth a look if you didn’t mean to stop.` : `We don’t see another exercise in the last three weeks that mainly works your ${f.cover.muscle}.`,
+    tip: `Put ${f.name} in one training${f.best?.[0] ? `, a little lighter: ${lighter(f.best[0], unit)} ${unit} × ${f.best[1]}` : f.best ? `: ${f.best[1]} reps, like last time` : ''}.`, ask: [own, pick(EXCUSES, f.t + f.name)(e)], back, stay
   };
 }
 
@@ -88,46 +90,50 @@ export function muscleChat(f, unit, answer) {
   if (never) return { ...base, t: f.total, s: 0,
     open: [woke || `Hi. I don’t think we’ve met. I’m ${many ? 'your ' : ''}${f.name}.`, `${f.total} trainings in your Hevy, and nobody introduced us. No hard feelings. You can’t ghost someone you never met.`, `How about ${idea}? Just to say hello.`],
     ask: [['I didn’t know you were there', 'I’m attached to you. Physically.'], ['I train you outside Hevy', 'Oh! Then we HAVE met. Tell me it’s on purpose and I’ll stop introducing myself.']],
+    why: `Nothing in your Hevy works your ${f.name}. That’s fine if you train ${many ? 'them' : 'it'} somewhere else.`, tip: `Try ${idea} at the end of one training, and see how it feels.`,
     back: 'Nice to finally meet you.', stay: 'No rush. I’m not going anywhere.', fine: 'Fair enough. I’ll wave if I see you around.',
     facts: [['Trainings we looked at', f.total], ['First one', day(f.since, 1)], [`Exercises that work ${f.name}`, 'None in your Hevy']] };
   return { ...base, s: f.sessions, t: f.without, first: f.first, last: f.last, gap: span(f.first, f.last),
     open: [woke || line, `${plural(f.sessions, 'training')} together. You’ve trained ${plural(f.without, 'time')} since ${day(f.last)}, and we’ve hardly seen each other.${also.length ? ` ${list(also)} ${also.length > 1 || /s$/.test(also[0]) ? 'are' : 'is'} here too. We talked.` : ''}`,
       f.back.length ? `Remember ${idea}? That was our thing.` : `We could start with ${idea}. Small steps.`],
+    why: 'Strength usually holds for about a month without training, and may fade after that. Coming back often takes less time than you were away.', tip: `Put ${idea} in your next training.${also.length ? ' It’s a start, and the others can follow.' : ''}`,
     ask: [own, f.cardio ? ['But I do cardio', `I know. ${plural(f.cardio, 'time')} since then. I’m happy for you both. It’s just not the same.`] : ['I’ve been busy', `Busy? You’ve trained ${plural(f.without, 'time')} since.`], HURT],
     fine: 'Understood. I won’t ask why, and I won’t ask again. Look after yourself.',
     facts: [['First training together', day(f.first, 1)], ['Last one', day(f.last, 1)], ['Trainings together', f.sessions], ['Trainings since', f.without], ...f.others.map(o => [o.name, `Last on ${day(o.last, 1)}`]), ...(f.cardio ? [['Cardio since', plural(f.cardio, 'time')]] : [])] };
 }
 
-// ---------- still together: blanks and odd numbers
-export function stillChat(f, unit) {
-  const u = f.field === 'kg' ? unit : 'reps', all = f.bad.length === f.rows.length, n = f.rows.length;
-  const show = v => f.field === 'kg' ? inUnit(v, unit) : v, was = f.was == null ? null : show(f.was);
-  const which = list(f.bad.map(i => i + 1)), sets = `Set${f.bad.length > 1 ? 's' : ''} ${which}`, has = f.bad.length > 1 ? 'have' : 'has';
-  const kg = f.rows.map(r => r[0]).filter(v => v > 0), rep = f.rows.map(r => r[1]).filter(v => v > 0);
-  const x = {
-    id: `st-${f.workout}-${f.t}`, g: 'still', n: f.name, eq: f.equipment, mg: f.muscle, day: f.start, f: f.field, u, kind: f.kind, was, bad: f.bad.map(i => i + 1), rows: f.rows,
-    keep: 'I don’t remember', no: 'Then leave it blank. I’d rather have a gap than a lie.', yes: 'See? That took you two seconds.', q0: was == null ? null : `${was} ${u}, like last time`,
-    facts: [...(f.last ? [['Time before', lastTime(f.last, unit)]] : [])]
+// ---------- still together: odd numbers
+export function oddChat(f, unit) {
+  const typed = inUnit(f.rows[f.bad[0]][0], unit).toLocaleString('en-GB'), was = inUnit(f.was, unit), n = f.bad.map(i => i + 1), sets = `Set${n.length > 1 ? 's' : ''} ${list(n)}`;
+  return {
+    id: `st-${f.workout}-${f.t}`, g: 'still', n: f.name, eq: f.equipment, mg: f.muscle, day: f.start, kind: f.kind, was, bad: n, rows: f.rows,
+    open: [`Hey. Quick one about ${day(f.start)}.`, `${was} ${unit} is our normal. Lovely, sensible ${was} ${unit}.`, `Then ${sets.toLowerCase()}: ${typed} ${unit}. Do I need to call someone?`],
+    why: 'A slip like this can bend your charts and sit there as a record you never set.', tip: `Tell ${n.length > 1 ? 'us what they were' : 'us what it was'}, and we’ll show you what to change in Hevy.`,
+    q0: f.kind === 'zero' ? `${was} ${unit}, I added a zero` : f.kind === 'pounds' && unit === 'kg' ? `${was} ${unit}, I typed pounds` : `${was} ${unit}, that was a typo`,
+    yes: 'Oh thank god. I was planning your statue.', keep: `It really was ${typed} ${unit}`, no: 'Then I’m sorry I doubted you. Also, I’m scared of you.',
+    facts: [['Usual weight', `${was} ${unit}`], ['Best in recent sessions', `${inUnit(f.best[0], unit)} ${unit} × ${f.best[1]}`], ['What looks odd', `${sets}: ${typed} ${unit}`]]
   };
-  if (f.kind !== 'blank') {
-    const typed = inUnit(f.rows[f.bad[0]][0], unit);
-    x.open = [`Hey. Quick one about ${day(f.start)}.`, `${was} ${unit} is our normal. Lovely, sensible ${was} ${unit}.`, `Then ${sets.toLowerCase()}: ${typed.toLocaleString('en-GB')} ${unit}. Do I need to call someone?`];
-    x.q0 = f.kind === 'zero' ? `${was} ${unit}, I added a zero` : f.kind === 'pounds' && unit === 'kg' ? `${was} ${unit}, I typed pounds` : `${was} ${unit}, that was a typo`;
-    x.yes = 'Oh thank god. I was planning your statue.';
-    x.keep = `It really was ${typed.toLocaleString('en-GB')} ${unit}`;
-    x.no = 'Then I’m sorry I doubted you. Also, I’m scared of you.';
-    x.facts = [['Usual weight', `${was} ${unit}`], ['Best in recent sessions', `${inUnit(f.best[0], unit)} ${unit} × ${f.best[1]}`], ['What looks odd', `${sets}: ${typed.toLocaleString('en-GB')} ${unit}`]];
-  } else if (f.field === 'reps') {
-    x.open = [`Not to start drama, but it’s about ${day(f.start)}.`, `${plural(n, 'set')}.${kg.length ? ` ${inUnit(Math.max(...kg), unit)} ${unit}.` : ''} Very impressive.`,
-      all ? 'And the reps box is EMPTY. Did we do ten? One? Did I imagine it?' : `But ${sets.toLowerCase()} ${has} no reps. Did we do ten? One? Did I imagine it?`];
-    x.yes = 'I knew it. I just wanted to hear you say it.';
-    x.facts.push(['What’s missing', `${sets} ${has} no reps`]);
-  } else {
-    x.open = [`So. ${day(f.start)}.`, `You did ${rep.length ? `${rep[0]} reps` : 'a set'} of… what, exactly?`,
-      all ? `You wrote down every single rep. And no weight.${n > 1 ? ` ${n} times.` : ''}` : `${sets} ${has} no weight. The others do. I noticed.`];
-    x.facts.push(['What’s missing', `${sets} ${has} no weight`]);
-  }
-  return x;
+}
+
+// ---------- still together: the training changed. It says what happened before and after, never what caused it.
+const some = a => a.length > 3 ? `${a.slice(0, 2).join(', ')} and ${a.length - 2} more` : list(a);
+export function changeChat(f, unit, answer, ex) {
+  const left = f.left.map(e => e.name), came = f.came.map(e => e.name), n = k => f.kept.filter(i => i.way === k).length, up = n('up'), down = n('down'), same = n('same'), when = day(f.from);
+  const moved = left.length && came.length ? `${some(left)} left, and ${some(came)} moved in.` : left.length ? `${some(left)} left, and nobody moved in.` : `${some(came)} moved in.`;
+  const sum = list([up && `${up} went up`, same && `${same} stayed about the same`, down && `${down} went down`].filter(Boolean));
+  // One thing to try: keep going while things rise, otherwise bring back someone who left.
+  const keep = { t: 'Keep it for four more weeks', d: 'No more changes for now, then look again', r: 'Four weeks. No new faces. We can do this.', plan: 'Same training for four more weeks, then look again', stamp: 'Giving it time' };
+  const back = ex && { t: `Invite ${ex.n} back`, d: `${plural(ex.s, 'session')} together before the change`, r: `${ex.n} is coming BACK? I’ll clear some space on the rack.`, invite: ex.id, plan: `Bring back ${ex.n}` };
+  const ways = back && f.kept.length && up <= down ? [back, keep] : back ? [keep, back] : [keep], lead = f.kept[0] || f.came[0] || f.left[0];
+  return {
+    id: `ch-${iso(f.from)}`, g: 'still', rut: 1, change: 1, n: 'Your training', look: { n: lead.name, eq: lead.equipment, mg: lead.muscle }, day: f.start, kg: f.kept[0]?.kg, kept: f.kept, ways,
+    open: [answer?.snoozed ? `You asked for time on ${day(answer.snoozed)}. Everyone’s still a bit new.` : 'Hi. It’s the ones who stayed. Things are different around here.', `Around ${when}, ${moved}`,
+      f.kept.length ? `Since then, of the ${f.kept.length} of us you kept, ${sum}. We’re not pointing fingers. We’re pointing handles.` : f.pause ? 'There was a long break too, so we can’t tell how the rest of us are doing yet.' : 'It’s too early to tell how the rest of us are doing. Ask us again soon.'],
+    hint: 'Your training changed', peek: moved,
+    why: 'New exercises take a while to settle, and several changes at once make it hard to see what works. Your log shows what came next, not why.',
+    facts: [['When', when === day(f.to) ? day(f.from, 1) : `${when} to ${day(f.to, 1)}`], ...(left.length ? [['Left', list(left)]] : []), ...(came.length ? [['Moved in', list(came)]] : []), ['Trainings a week', `${f.pace[0].toFixed(1)} before, ${f.pace[1].toFixed(1)} since`]],
+    fine: 'So it was a plan. You could have introduced us, but OK.', stay: 'Sure. We’ll get to know the new ones.'
+  };
 }
 
 // ---------- still together, but in a rut. The log shows what happened, not why, so they ask instead of judging.
@@ -144,6 +150,7 @@ export function rutChat(f, unit, answer) {
     id: `ru-${f.t}-${f.kg}`, g: 'still', rut: 1, n: f.name, eq: f.equipment, mg: f.muscle, day: f.start, kg: f.kg, recent: f.recent, count: f.n,
     open: [answer?.snoozed ? `You asked for time on ${day(answer.snoozed)}. It’s still ${w}.` : first[0], first[1], pick(['Are we happy, or are we just used to each other?', 'Is this what you want, or is it just what’s on the bar?', 'Shall we try something? Anything. A Tuesday, even.'], f.name)],
     hint: `Same weight, ${f.n} sessions`,
+    why: 'Your body gets used to what it already knows, so the same sets may stop moving you forward. Holding steady on purpose is fine too.',
     facts: [['Same weight since', day(f.since, 1)], ['Sessions', f.n], ['Weight', w], ['Most reps last time', reps]],
     ways: [
       { t: 'One more rep in each set', d: `${w} × ${reps + 1}`, r: 'One rep. That’s all I ever wanted. Well. It’s a start.', plan: `${f.name}: ${plural(sets, 'set')}, ${w} × ${reps + 1}` },
@@ -162,6 +169,7 @@ export function trainingChat(f, unit, answer, ex) {
       `${f.n} times in ${time}, and it’s the same ${f.items.length} exercises. ${lead.name} knows what you’re going to do before you do.`,
       f.stuck === f.weighted ? 'None of the weights are moving either. Are we OK?' : `${f.stuck} of the ${f.weighted} weights aren’t moving either. Are we OK?`],
     hint: `Same training, ${f.n} times`,
+    why: 'Repeating a training works well while the weights go up. When most of them stop, a small change may help.',
     facts: [['Same training since', day(f.since, 1)], ['Times', f.n], ['Exercises', f.items.length], ['Weights standing still', `${f.stuck} of ${f.weighted}`]],
     ways: [
       ...(ex ? [{ t: `Invite ${ex.n} back`, d: `Your ex. ${plural(ex.s, 'session')} together`, r: `${ex.n}. Your EX. In OUR training. No, it’s fine. We’ll be civil.`, invite: ex.id, plan: `${n}: bring back ${ex.n}` }] : []),
@@ -171,4 +179,3 @@ export function trainingChat(f, unit, answer, ex) {
     fine: 'So it’s a plan, not a rut. Respect. We’ll stop holding meetings.', stay: 'Meeting adjourned. Same time next month.'
   };
 }
-const lastTime = (l, unit) => { const r = l.rows.find(r => r[1] > 0) || l.rows[0]; return [r[0] ? `${inUnit(r[0], unit)} ${unit}` : '', r[1] ? `${r[1]} reps` : ''].filter(Boolean).join(' × ') || day(l.start); };
