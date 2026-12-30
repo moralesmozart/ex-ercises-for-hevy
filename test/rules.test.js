@@ -49,7 +49,7 @@ test('an ex needs 10 trainings and three times its usual gap', () => {
   assert.equal(run([...everyFifth, ...times(15, null)]).exes.length, 1);
 });
 test('a holiday never makes an ex', () => assert.equal(run(times(8, [[50, 8]]), 'weight_reps', 40).exes.length, 0));
-test('no history at all', () => assert.deepEqual(analyse({ workouts: [], names: {}, templates: {} }, NOW), { still: [], exes: [], muscles: [], couples: [], total: 0, first: null }));
+test('no history at all', () => assert.deepEqual(analyse({ workouts: [], names: {}, templates: {} }, NOW), { after: [], still: [], exes: [], muscles: [], couples: [], total: 0, first: null }));
 test('every message from a full history reads properly in both units', () => {
   const names = {}, workouts = lifter({ now: NOW }).map(w => compact(w, names));
   for (const templates of [{}, { BENCH: ['weight_reps', 'barbell', 'chest'], RUN: ['distance_duration', 'none', 'cardio'] }]) {

@@ -53,7 +53,7 @@ export function exChat(f, unit, answer) {
   const [line, own, back, stay] = FAMOUS.find(x => x[0].test(f.name))?.slice(1) || VOICE[id] || VOICE.box;
   const second = answer?.snoozed ? `You snoozed me on ${day(answer.snoozed)}. I set an alarm.` : pick(FACTS, f.t)(e, unit);
   return {
-    id: `ex-${f.t}-${new Date(f.last).toISOString().slice(0, 10)}`, g: 'ex', ...e, eq: f.equipment, mg: f.muscle, timed: !f.best,
+    id: `ex-${f.t}-${new Date(f.last).toISOString().slice(0, 10)}`, tid: f.t, g: 'ex', ...e, eq: f.equipment, mg: f.muscle, timed: !f.best,
     gap: span(f.first, f.last), open: [line(e), second],
     why: !f.cover ? 'Dropping an exercise can be a good choice. It’s only worth a look if you didn’t mean to.' : f.cover.by ? `${f.cover.by} still works your ${f.cover.muscle}, so this may be fine. It’s only worth a look if you didn’t mean to stop.` : `We don’t see another exercise in the last three weeks that mainly works your ${f.cover.muscle}.`,
     tip: `Put ${f.name} in one training${f.best?.[0] ? `, a little lighter: ${lighter(f.best[0], unit)} ${unit} × ${f.best[1]}` : f.best ? `: ${f.best[1]} reps, like last time` : ''}.`, ask: [own, pick(EXCUSES, f.t + f.name)(e)], back, stay
@@ -116,6 +116,7 @@ export function oddChat(f, unit) {
 }
 
 // ---------- still together: the training changed. It says what happened before and after, never what caused it.
+const sets = (a, unit) => a.map(([kg, reps]) => `${inUnit(kg, unit)} × ${reps}`).join(', ');
 const some = a => a.length > 3 ? `${a.slice(0, 2).join(', ')} and ${a.length - 2} more` : list(a);
 export function changeChat(f, unit, answer, ex) {
   const left = f.left.map(e => e.name), came = f.came.map(e => e.name), n = k => f.kept.filter(i => i.way === k).length, up = n('up'), down = n('down'), same = n('same'), when = day(f.from);
@@ -130,9 +131,48 @@ export function changeChat(f, unit, answer, ex) {
     open: [answer?.snoozed ? `You asked for time on ${day(answer.snoozed)}. Everyone’s still a bit new.` : 'Hi. It’s the ones who stayed. Things are different around here.', `Around ${when}, ${moved}`,
       f.kept.length ? `Since then, of the ${f.kept.length} of us you kept, ${sum}. We’re not pointing fingers. We’re pointing handles.` : f.pause ? 'There was a long break too, so we can’t tell how the rest of us are doing yet.' : 'It’s too early to tell how the rest of us are doing. Ask us again soon.'],
     hint: 'Your training changed', peek: moved,
-    why: 'New exercises take a while to settle, and several changes at once make it hard to see what works. Your log shows what came next, not why.',
-    facts: [['When', when === day(f.to) ? day(f.from, 1) : `${when} to ${day(f.to, 1)}`], ...(left.length ? [['Left', list(left)]] : []), ...(came.length ? [['Moved in', list(came)]] : []), ['Trainings a week', `${f.pace[0].toFixed(1)} before, ${f.pace[1].toFixed(1)} since`]],
+    why: 'New exercises take a while to settle, and several changes at once make it hard to see what works.',
+    facts: [['When', when === day(f.to) ? day(f.from, 1) : `${when} to ${day(f.to, 1)}`], ...(left.length ? [['Left', list(left)]] : []), ...(came.length ? [['Moved in', list(came)]] : []), ['Trainings a week', `${f.pace[0].toFixed(1)} before, ${f.pace[1].toFixed(1)} since`],
+      ...f.kept.filter(i => i.old).map(i => [i.name, `Best sets before: ${sets(i.old, unit)}. Now: ${sets(i.is, unit)}`])],
     fine: 'So it was a plan. You could have introduced us, but OK.', stay: 'Sure. We’ll get to know the new ones.'
+  };
+}
+
+// ---------- what happened next: they come back a few sessions later and say what the log shows
+export const LIMITS = {
+  odd: 'Whether it was a typo or the best day of your life. Only you know.',
+  rut: 'If you were tired, hurt, busy, or holding steady on purpose.',
+  change: 'If the change caused any of this. It only shows what came next.',
+  ex: 'Why you stopped. It could be an injury, a closed gym or a better plan.',
+  mu: 'What you do outside Hevy, or if you stopped on purpose.',
+  never: 'Why it didn’t happen. You may have had a very good reason.',
+  after: 'What caused this. Sleep, food, stress and luck don’t show up here.'
+};
+const mark = (m, unit) => `${inUnit(m.kg, unit)} ${unit} × ${m.reps}`;
+export function afterChat(f, unit) {
+  const p = f.plan, one = f.items?.length === 1 ? f.items[0] : null, us = f.items && !one, w = f.who, n = us ? p.n || 'Your training' : w.name;
+  const again = { t: 'Give it a little longer', d: 'Same idea, and we look again after a few sessions', r: 'More time. Fine. I’ll bring snacks.', plan: `${n}: ${p.did}, a few more sessions`, stamp: 'Trying a bit longer', did: p.did };
+  const next = f.items ? ['One more rep in each set', 'A little more weight, fewer reps', 'One extra set'].filter(t => t.toLowerCase().slice(0, 12) !== p.did.toLowerCase().slice(0, 12)).slice(0, us ? 1 : 2)
+    .map(t => ({ t, d: 'Something different, then we look again', r: 'Ooh. A plot twist.', plan: `${n}: ${t.toLowerCase()}`, stamp: 'Trying something new', did: t })) : [];
+  const keep = { t: 'Keep doing this', d: 'It’s moving, so there’s no need to change it yet', r: 'Same time next session? Same time next session.', plan: `${n}: keep going`, stamp: 'Still going', done: 1 };
+  const retry = { t: 'Put it in the next training', d: 'One training is enough to start again', r: 'OK. I’ll wear something nice. Again.', plan: `${n}: put it in the next training`, stamp: 'Second chance', did: p.did };
+  const over = one && `${one.over} of ${one.n}`, hope = `On ${day(p.at)} you chose “${p.did}”.`;
+  const [line, why, ways] = {
+    moved: [us ? `${f.up} of the ${f.items.length} of us went past our old best, in at least half of the sessions. We’re being very cool about it.` : over && `You went past ${mark(one.was, unit)} in ${over} sessions. I’m not crying. It’s condensation.`,
+      'More than one session went past your old best, so it’s less likely to be one lucky day.', [keep]],
+    notyet: [us ? `${f.up ? `${f.up} of the ${f.items.length} of us went past our old best so far` : 'None of us have gone past our old best yet'}. We’re still proud of you for trying.` : over && `${one.over ? `You went past ${mark(one.was, unit)} in ${over} sessions` : `${plural(one.n, 'session')} later, we haven’t gone past ${mark(one.was, unit)}`}. We tried something. That counts for something.`,
+      'Progress is often slower than this, and a few sessions are a small sample. It doesn’t mean the idea was wrong.', one && one.n >= 5 ? [...next, again] : [again, ...next]],
+    pause: ['There was a break of more than four weeks in there. So I looked, but I can’t give you a fair answer.', 'After a long break, the first sessions back say more about the break than about the idea.', [again, ...next]],
+    few: [`${plural(f.n, 'session')} together since then, in ${plural(f.since, 'training')}. That’s too early to tell. I’m patient. I’m made of ${w.m ? 'you' : 'metal'}.`, 'With this few sessions, any answer would be a guess.', [p.kind === 'back' ? retry : again, ...next]],
+    gone: [pick([`${plural(f.since, 'training')} later, and we still haven’t met. I got dressed up and everything.`, `${plural(f.since, 'training')} since then. I saved you a seat at all of them.`, `That was ${plural(f.since, 'training')} ago. My mother keeps asking about you.`], p.key), 'Plans change, and that’s fine. This only matters if you still want it.', [retry]],
+    back: [`${plural(f.n, 'session')} together since then. I’ve told my friends about you.`, 'It’s part of your training again. A few regular sessions tell you more than one big day.', [{ ...keep, d: 'It’s back in your training' }]]
+  }[f.verdict];
+  return {
+    id: `af-${p.key}-${iso(p.at)}`, g: 'still', rut: 1, after: f.verdict, plan0: p, n, ...(w.m ? { mu: w.m } : { eq: w.equipment, mg: w.muscle }), look: us ? { n: w.name, eq: w.equipment, mg: w.muscle } : undefined, day: f.start, kg: one?.was.kg,
+    was: one && mark(one.was, unit), seen: one?.seen, met: f.met, team: us ? f.items : null, ways,
+    open: ['Hi. I said I’d come back, so I came back.', hope, line], hint: 'What happened next', why,
+    facts: [['You chose', p.did], ['On', day(p.at, 1)], ['Trainings since', f.since], ...(f.items || []).map(i => [i.name, `Before: ${mark(i.was, unit)}. Went past it in ${i.over} of ${i.n}`])],
+    fine: 'Case closed. It was nice working with you.'
   };
 }
 
@@ -161,7 +201,7 @@ export function rutChat(f, unit, answer) {
     ['I love our routine. I do.', `But it’s been ${w} for ${span(f.since, f.start)}, and I’ve started finishing your sets for you.`]
   ], f.t);
   return {
-    id: `ru-${f.t}-${f.kg}`, g: 'still', rut: 1, n: f.name, eq: f.equipment, mg: f.muscle, day: f.start, kg: f.kg, recent: f.recent, count: f.n,
+    id: `ru-${f.t}-${f.kg}`, tid: f.t, g: 'still', rut: 1, n: f.name, eq: f.equipment, mg: f.muscle, day: f.start, kg: f.kg, recent: f.recent, count: f.n,
     open: [answer?.snoozed ? `You asked for time on ${day(answer.snoozed)}. It’s still ${w}.` : first[0], first[1], pick(['Are we happy, or are we just used to each other?', 'Is this what you want, or is it just what’s on the bar?', 'Shall we try something? Anything. A Tuesday, even.'], f.name)],
     hint: `Same weight, ${f.n} sessions`,
     why: 'Your body gets used to what it already knows, so the same sets may stop moving you forward. Holding steady on purpose is fine too.',

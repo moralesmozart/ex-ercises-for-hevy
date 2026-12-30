@@ -1,8 +1,9 @@
 // Ex-ercises: the screens and the chats.
 import { analyse, RULES } from './rules.js';
-import { exChat, muscleChat, oddChat, rutChat, trainingChat, changeChat, setupChat } from './copy.js';
+import { exChat, muscleChat, oddChat, rutChat, trainingChat, changeChat, setupChat, afterChat, LIMITS } from './copy.js';
 import { MUSCLE_RULES } from './muscles.js';
 import { CHANGE_RULES } from './changes.js';
+import { AFTER_RULES } from './after.js';
 import { history, whoami, saved, disconnect, forget } from './hevy.js';
 import { setup, pack, unpack, nameOf } from './link.js';
 import * as sample from './sample.js';
@@ -54,7 +55,9 @@ function useSample() {
 function useHistory(h) {
   mode = 'hevy'; remember.set('ex-mode', mode); unit = h.unit;
   openAnswers();
-  findings = analyse(h);
+  // Everything they chose to try, so we can say what happened. An answered chat stays about the same sessions.
+  const plans = Object.entries(answers).filter(([, a]) => a?.plan).map(([key, a]) => { const later = answers[`af-${key}-${new Date(a.plan.at).toISOString().slice(0, 10)}`]; return { ...a.plan, key, until: later?.end && later.at }; });
+  findings = analyse(h, Date.now(), plans);
   // A snooze lasts a month, then they try again.
   const wake = make => {
     const { id } = make(), a = answers[id];
@@ -69,7 +72,8 @@ function useHistory(h) {
   for (const x of muscles) if (!answers[x.id] && x.keys.every(k => told[k])) { const { end, at } = told[x.keys[0]]; answers[x.id] = { end, at, read: 1, keys: x.keys }; }
   // An ex that works the same muscles could freshen up a stuck training.
   const invite = f => { const m = new Set(f.items.map(i => i.muscle).filter(Boolean)); return exes.find(x => m.has(x.mg)); };
-  chats = [...findings.still.map(f => f.kind === 'rut' ? wake(a => rutChat(f, unit, a)) : f.kind === 'training' ? wake(a => trainingChat(f, unit, a, invite(f)))  : f.kind === 'change' ? wake(a => changeChat(f, unit, a, exes.find(x => f.left.some(e => x.id.startsWith(`ex-${e.t}-`))))) : oddChat(f, unit)), ...muscles, ...exes, ...visitors(h)];
+  const told2 = new Set(findings.after.map(f => f.plan.key)), news = findings.after.map(f => afterChat(f, unit)).filter(x => !told2.has(x.id)); // the newest chat speaks for the older ones
+  chats = [...news, ...[...findings.still.map(f => f.kind === 'rut' ? wake(a => rutChat(f, unit, a)) : f.kind === 'training' ? wake(a => trainingChat(f, unit, a, invite(f)))  : f.kind === 'change' ? wake(a => changeChat(f, unit, a, exes.find(x => f.left.some(e => x.id.startsWith(`ex-${e.t}-`))))) : oddChat(f, unit)), ...muscles, ...exes].filter(x => !told2.has(x.id)), ...visitors(h)];
   // What they answered before connecting still counts.
   try { const before = JSON.parse(remember.get('ex-answers:guest')) || {}; for (const x of of('set')) if (before[x.id]) answers[x.id] ??= before[x.id]; } catch { /* nothing before */ }
   save();
@@ -83,6 +87,7 @@ const topKg = x => Math.max(0, ...x.rows.filter((_, i) => !x.bad.includes(i + 1)
 const weeksAgo = d => Math.floor((today() - d) / (7 * DAY));
 function moodOf(x) {
   const s = get(x.id);
+  if (x.after) return s.end ? 'happy' : { moved: 'happy', back: 'happy', gone: 'hurt' }[x.after] || 'hopeful';
   if (x.rut) return { try: 'hopeful', fine: 'happy' }[s.end] || (x.change ? 'nostalgic' : 'over');
   if (x.g === 'still') return !s.end ? 'annoyed' : s.pick === 2 ? 'over' : 'happy';
   return s.end === 'back' ? 'happy' : s.end ? 'over' : x.never ? 'hopeful' : x.t % 2 ? 'hurt' : 'nostalgic';
@@ -93,7 +98,7 @@ const who = (x, size) => x.link ? CAST('bag', get(x.id).end ? get(x.id).pick ===
 // ---------- the three areas
 const G = {
   still: { n: 'Still together', h: 'Still together, but it’s complicated', p: 'You’re stuck, a number looks weird, or your training changed.', land: 'The ones you still see. They noticed two months at the same weight, a 180 kg bicep curl, or all the new faces.',
-    i: () => `<p>You get a message in three cases.</p><p>A number is <b>odd</b>${real() ? `, in the last ${RULES.stillDays} days` : ''}. That means more than 30% stronger than your best from the last ${RULES.oddLookback} sessions, and at least ${unit === 'lbs' ? '11 lbs' : '5 kg'} heavier. Reps count too, so a heavy set of two isn’t treated as a typo.</p><p>You’re in a <b>rut</b> when an exercise stays at the same weight for ${RULES.rutSessions} sessions and six weeks, or a whole training repeats for six weeks with most weights standing still. More reps, more sets or less effort count as getting further. So does your own pace: if you usually move up slowly, we wait longer.</p><p>Your training <b>changed</b> when two or more exercises came or went within three weeks. We compare your best sets in the last ${CHANGE_RULES.look} sessions before with the last ${CHANGE_RULES.look} now, and call anything within ${CHANGE_RULES.same * 100}% about the same.</p><p class="small">Your log shows what happened, not why. Keeping things the same on purpose is fine: tell them, and they’ll stop asking. Bodyweight exercises have no weight to compare, so they stay quiet.</p>` },
+    i: () => `<p>You get a message in four cases.</p><p>A number is <b>odd</b>${real() ? `, in the last ${RULES.stillDays} days` : ''}. That means more than 30% stronger than your best from the last ${RULES.oddLookback} sessions, and at least ${unit === 'lbs' ? '11 lbs' : '5 kg'} heavier. Reps count too, so a heavy set of two isn’t treated as a typo.</p><p>You’re in a <b>rut</b> when an exercise stays at the same weight for ${RULES.rutSessions} sessions and six weeks, or a whole training repeats for six weeks with most weights standing still. More reps, more sets or less effort count as getting further. So does your own pace: if you usually move up slowly, we wait longer.</p><p>Your training <b>changed</b> when two or more exercises came or went within three weeks. We compare your best sets in the last ${CHANGE_RULES.look} sessions before with the last ${CHANGE_RULES.look} now, and call anything within ${CHANGE_RULES.same * 100}% about the same.</p><p>You <b>tried something</b>. We look again after ${AFTER_RULES.sessions} sessions, and count how often you went past your best from before: heavier, or more reps or sets at the same weight. After ${AFTER_RULES.trainings} trainings without enough sessions, we say it’s too early to tell.</p><p class="small">Your log shows what happened, not why. Keeping things the same on purpose is fine: tell them, and they’ll stop asking. Bodyweight exercises have no weight to compare, so they stay quiet.</p>` },
   ex: { n: 'Exes', h: 'Exes', p: 'Exercises and muscles that slipped out of your training.', land: 'The exercises and muscles you stopped seeing. Bring them back into a new training, or snooze them.',
     i: () => `<p>An exercise becomes an ex after <b>${RULES.exTrainings} trainings without it</b>, if that is also three times longer than your usual gap.</p><p>We count trainings, not weeks, so a holiday never ends a relationship.</p><p>A <b>muscle</b> becomes an ex after ${MUSCLE_RULES.trainings} trainings and four weeks without real work. We start from the muscles Hevy lists for each exercise, and correct them with published studies. A muscle that only helps counts as half a set, so rows still count for Biceps. Squats do little for Hamstrings, so they don’t count there.</p><p class="small">Your log shows when you stopped, not why. If it was an injury, or you train it outside Hevy, tell them it’s on purpose and they’ll stop asking. This is a joke with real numbers, not training or medical advice.</p>` },
   set: { n: 'Set-ups', h: 'Set-ups', p: 'You trained together, but only your friend logged it.', land: 'You trained together, but only your friend logged it. Swap in your numbers and it’s yours too.',
@@ -127,6 +132,12 @@ function card(x) {
   if (x.g === 'set') return `<div class="row">${who(x, 40)}<span><b>${esc(x.who)}</b><br><span class="small">${day(x.day, 1)}</span></span></div>${x.note ? `<p>${esc(x.note)}</p>` : ''}<div class="st">${stats(x.len, x.ex.reduce((s, e) => s + (e.sets || Array(e.s).fill(e.t)).reduce((a, [w, r]) => a + inUnit(w || 0, unit) * r, 0), 0), x.ex.reduce((a, e) => a + e.s, 0))}</div><ul>${x.ex.map(e => `<li>${av(e, 'hopeful', 38, e.t[0])}<span>${e.timed ? '' : `${plural(e.s, 'set')} `}${esc(e.n)}</span></li>`).join('')}</ul>`;
   if (x.never) return `<div class="row">${who(x, 112)}<b class="nm">${esc(x.n)}</b></div><div class="st"><span>Together<b>Never</b></span><span>Your trainings<b>${x.t}</b></span></div>`;
   if (x.g === 'ex') return `<div class="row">${who(x, x.mu ? 112 : 44)}<b class="nm">${esc(x.n)}</b></div>${x.also?.length ? `<p class="also">With ${esc(list(x.also))}</p>` : ''}<div class="st"><span>Together<b>${plural(x.s, 'time')}</b></span><span>Last seen<b>${shortDay(x.last)}</b></span><span>Without you<b>${x.t} trainings</b></span></div>`;
+  if (x.after) {
+    const head = `<div class="row">${who(x, x.mu ? 112 : 44)}<b class="nm">${esc(x.n)}</b></div>`;
+    if (x.team) return `${head}<div class="tb mini kept"><div class="hd"><span></span><span>Before</span><span>Went past it</span></div>${x.team.slice(0, 6).map(i => `<div class="it"><span>${esc(i.name)}</span><span>${inUnit(i.was.kg, unit)} ${unit} × ${i.was.reps}</span><span>${i.over} of ${i.n}</span></div>`).join('')}</div>`;
+    if (x.seen?.length) return `${head}<p class="also">Before: ${x.was}</p><div class="tb mini"><div class="hd"><span>Since then</span><span>${unit}</span><span>Reps</span></div>${x.seen.map(s => `<div class="it"><span>${shortDay(s.start)}</span><span>${inUnit(s.kg, unit)}</span><span>${s.reps.join(', ')}</span></div>`).join('')}</div>`;
+    return `${head}<div class="st">${x.met?.length ? `<span>Together again<b>${list(x.met.map(shortDay))}</b></span>` : ''}<span>Trainings since<b>${x.facts[2][1]}</b></span></div>`;
+  }
   if (x.kept) return `<div class="row">${who(x, 44)}<b class="nm">${esc(x.n)}</b></div>${x.kept.length ? `<div class="tb mini kept"><div class="hd"><span></span><span>Before</span><span>Now</span></div>${x.kept.slice(0, 5).map(i => `<div class="it"><span>${esc(i.name)}</span><span>${inUnit(i.was, unit)} ${unit}</span><span>${inUnit(i.kg, unit)} ${unit}<small>${WAY[i.way]}</small></span></div>`).join('')}</div>` : ''}`;
   if (x.items) return `<div class="row">${who(x, 44)}<b class="nm">${esc(x.n)}</b></div><div class="tb mini"><div class="hd"><span></span><span>${unit}</span><span>Moving</span></div>${x.items.map(i => `<div class="it"><span>${esc(i.name)}</span><span>${inUnit(i.kg, unit) ?? '–'}</span>${i.stuck ? '<i>No</i>' : `<span>${i.stuck == null ? '–' : 'Yes'}</span>`}</div>`).join('')}</div>`;
   if (x.rut) return `<div class="row">${who(x, 44)}<b class="nm">${esc(x.n)}</b></div><div class="tb mini"><div class="hd"><span>Day</span><span>${unit}</span><span>Reps</span></div>${x.recent.map(s => { const kg = Math.max(...s.rows.map(r => r[0])); return `<div class="it"><span>${shortDay(s.start)}</span><span>${inUnit(kg, unit)}</span><span>${s.rows.filter(r => r[0] === kg).map(r => r[1]).join(', ')}</span></div>`; }).join('')}</div>`;
@@ -137,24 +148,26 @@ const SAY = ['We did it together', 'Save it for later', 'Ignore'];
 const same = a => a.every(v => v === a[0]) ? a[0] : a.join(', ');
 // The plain part of every chat: what it may mean, and one thing to try. No jokes in here.
 const tipOf = x => x.tip || (x.ways && `${x.ways[0].t}. ${x.ways[0].d}.`);
-const advice = x => `<dl class="why"><dt>Why it may matter</dt><dd>${esc(x.why)}</dd><dt>One thing to try</dt><dd>${esc(tipOf(x))}</dd></dl>`;
+const advice = x => `<dl class="why"><dt>Why it may matter</dt><dd>${esc(x.why)}</dd><dt>What your log can’t tell</dt><dd>${esc(LIMITS[x.after === 'gone' ? 'never' : x.after ? 'after' : x.change ? 'change' : x.rut ? 'rut' : x.mu ? 'mu' : x.g === 'ex' ? 'ex' : 'odd'])}</dd><dt>One thing to try</dt><dd>${esc(tipOf(x))}</dd></dl>`;
+const promise = p => [p.days ? 'We’ll look at your log again in four weeks, and tell you what we see.' : 'I’ll look at your log again after a few sessions, and tell you what I see.'];
 function lines(x) {
   const s = get(x.id), L = x.open.map(t => [t]);
   L.splice(x.g === 'still' ? 2 : 1, 0, [card(x), 2]);
   if (x.why) L.push([advice(x), 2]);
-  if (x.rut && s.end) L.push(...{ try: () => [[x.ways[s.how].t, 1], [x.ways[s.how].r]], fine: () => [['It’s on purpose. I like it this way.', 1], [x.fine]], stay: () => [['Ask me in a month.', 1], [x.stay]] }[s.end]());
+  if (x.rut && s.end) L.push(...{ try: () => [[x.ways[s.how].t, 1], [x.ways[s.how].r]], fine: () => [[x.after ? 'Let’s leave it there.' : 'It’s on purpose. I like it this way.', 1], [x.fine]], stay: () => [['Ask me in a month.', 1], [x.stay]] }[s.end]());
   else if (x.g === 'still' && s.end) L.push(...(s.pick === 2 ? [[x.keep, 1], [x.no]] : [[s.pick ? `It was ${same(s.vals)} ${unit}` : x.q0, 1], [s.pick ? `${same(s.vals)} ${unit}. Thank you. Was that so hard?` : x.yes]]));
   if (x.g === 'ex') {
     x.ask.slice(0, s.ex || 0).forEach(([a, b]) => L.push([a, 1], [b]));
     if (s.end) L.push([s.end === 'back' ? (x.picks ? `Let’s do ${x.picks[s.how]?.n}. It’s in my new training.` : 'Come back. You’re in my new training.') : s.end === 'fine' ? 'It’s on purpose.' : 'Not now. Snooze.', 1], [x[s.end]]);
   }
+  if (s.plan && s.end) L.push(promise(s.plan));
   if (x.g === 'set' && s.end) L.push([SAY[s.pick], 1], [x.link && s.pick < 2 ? ['Look at you, with your OWN numbers. Put me in your Hevy before we both forget.', 'Great. Keep me somewhere safe. No pressure. Some pressure.'][s.pick] : ['So it’s official. I’m in your log, with YOUR numbers.', 'Great. I’ll wait in your routines. No pressure. Some pressure.', x.no][s.pick]]);
   return L;
 }
 function label(x) {
   const s = get(x.id);
   if (!s.end) return '';
-  if (x.rut) return { try: x.ways[s.how]?.stamp || 'Trying something new', fine: 'On purpose', stay: 'Snoozed' }[s.end];
+  if (x.rut) return { try: x.ways[s.how]?.stamp || 'Trying something new', fine: x.after ? 'Case closed' : 'On purpose', stay: 'Snoozed' }[s.end];
   if (x.g === 'still') return s.pick === 2 ? 'Left as it is' : s.fixed ? 'Fixed' : 'Ready to fix';
   return x.g === 'ex' ? { back: 'In your new training', fine: 'On purpose', stay: 'Snoozed' }[s.end] : (x.link ? ['Ready for your log', 'Ready for later', 'Ignored'] : ['Added to your log', 'Saved as a routine', 'Ignored'])[s.pick];
 }
@@ -240,7 +253,7 @@ function openChat(i) {
   cur = i; run++; s.read = 1; save();
   $('app').classList.add('open');
   $('cf').innerHTML = who(x, 42); $('cn').textContent = x.n;
-  $('cs').textContent = x.never ? 'Never met' : x.change ? 'Getting used to it' : x.rut ? 'Stuck in a rut' : { still: 'Worried about a number', ex: `Last seen ${shortDay(x.last)}`, set: x.via }[x.g];
+  $('cs').textContent = x.after ? 'Reporting back' : x.never ? 'Never met' : x.change ? 'Getting used to it' : x.rut ? 'Stuck in a rut' : { still: 'Worried about a number', ex: `Last seen ${shortDay(x.last)}`, set: x.via }[x.g];
   $('reply').innerHTML = ''; $('log').innerHTML = `<div class="day">${x.never ? 'Today' : x.g === 'ex' ? `${day(x.first, 1)} to ${day(x.last, 1)}` : day(x.day, 1)}</div>`;
   if (first) { play(x, 0); return; }
   lines(x).forEach(([t, k]) => bubble(t, k));
@@ -258,7 +271,9 @@ function replies(x) {
   const two = (a, b, go) => `<div class="two"><button class="btn" id="${a[0]}">${a[1]}</button><button class="btn ${go ? 'go' : ''}" id="${b[0]}">${b[1]}</button></div>`;
   const show = (html, on) => { R.innerHTML = html; for (const k in on) $(k).onclick = on[k]; };
   const again = () => redo(x), tell = () => share(x);
-  if (x.rut) {
+  if (x.after && !s.end) {
+    show(`<button class="btn go" id="a">${esc(x.ways[0].t)}</button>${x.ways.length > 1 ? two(['o', 'Other ideas'], ['b', 'Leave it there']) : '<button class="btn" id="b">Leave it there</button>'}`, { a: () => attempt(x, 0), ...(x.ways.length > 1 && { o: () => shake(x) }), b: () => change(x, s => { s.end = 'fine'; s.at = Date.now(); }) });
+  } else if (x.rut) {
     if (!s.end) show(`<button class="btn go" id="a">Let’s try it</button>${x.ways.length > 1 ? '<button class="btn" id="o">Other ideas</button>' : ''}${two(['b', 'It’s on purpose'], ['c', 'Ask me in a month'])}`, { a: () => attempt(x, 0), ...(x.ways.length > 1 && { o: () => shake(x) }), b: () => change(x, s => { s.end = 'fine'; }), c: () => change(x, s => { s.end = 'stay'; s.at = Date.now(); }) });
     else if (s.end === 'try') show(two(['u', 'Change my mind'], s.invited ? ['f', 'See new training'] : ['cp', 'Copy the plan'], 1), { u: again, ...(s.invited ? { f: () => { location.hash = 'ex'; } } : { cp: () => copy(x.ways[s.how].plan, 'Copied. Go on, surprise them.') }) });
     else show(two(['u', 'Change my mind'], ['sh', 'Share this chat'], 1), { u: again, sh: tell });
@@ -273,7 +288,7 @@ function replies(x) {
       const excuse = s.ex ? 'Another excuse' : 'Make an excuse';
       show(x.mu ? `<button class="btn go" id="a">${x.never ? 'Say hello' : 'Get back together'}</button>${more ? `<button class="btn" id="e">${excuse}</button>` : ''}${two(['p', 'It’s on purpose'], ['c', 'Snooze'])}`
         : `<button class="btn go" id="a">+ Add to new training</button>${more ? two(['e', excuse], ['c', 'Snooze']) : '<button class="btn" id="c">Snooze</button>'}`, {
-        a: () => x.mu ? comeback(x) : change(x, s => { s.end = 'back'; answers._saved = 0; delete answers._nums; }), c: () => change(x, s => { s.end = 'stay'; s.at = Date.now(); s.keys = x.keys; }),
+        a: () => x.mu ? comeback(x) : change(x, s => { s.end = 'back'; s.plan = plan(x); answers._saved = 0; delete answers._nums; }), c: () => change(x, s => { s.end = 'stay'; s.at = Date.now(); s.keys = x.keys; }),
         ...(x.mu && { p: () => change(x, s => { s.end = 'fine'; s.keys = x.keys; }) }),
         ...(more && { e: () => change(x, s => { s.ex = (s.ex || 0) + 1; }) })
       });
@@ -289,16 +304,26 @@ function replies(x) {
 // ---------- exes: bring a muscle back with an exercise, one they've done before when there is one
 function comeback(x) {
   sheet(`<h3>${x.never ? 'How shall we meet?' : 'How shall we start again?'}</h3><div class="ways">${x.picks.map((p, i) => `<button class="btn" data-w="${i}"><b>${esc(p.n)}</b><span>${esc(p.d)}</span></button>`).join('')}</div><p class="small">Chosen by the muscles each exercise mainly works. It’s an idea, not a training plan or medical advice. If something hurts, leave it out.</p><div class="btns"><button class="btn" id="n">Not today</button></div>`, { n: shut });
-  $('sheet').querySelectorAll('[data-w]').forEach(b => { b.onclick = () => { shut(); change(x, s => { s.end = 'back'; s.how = +b.dataset.w; answers._saved = 0; delete answers._nums; }); $('cf').innerHTML = who(x, 42); }; });
+  $('sheet').querySelectorAll('[data-w]').forEach(b => { b.onclick = () => { shut(); change(x, s => { s.end = 'back'; s.how = +b.dataset.w; s.plan = plan(x, s.how); answers._saved = 0; delete answers._nums; }); $('cf').innerHTML = who(x, 42); }; });
 }
 
 // ---------- still together: get out of a rut
+// What they chose and when, so the character can come back and say what happened. Only with their own log.
+function plan(x, how = 0) {
+  if (!real()) return undefined;
+  const at = Date.now(), did = x.ways?.[how]?.t;
+  if (x.after) return x.ways[how].done ? undefined : { ...x.plan0, key: undefined, until: undefined, at, did: x.ways[how].did };
+  if (x.g === 'ex') return { at, kind: 'back', did: `${x.never ? 'Say hello to' : 'Bring back'} ${x.picks ? x.picks[how].n : x.n}`, ...(x.mu ? { m: x.mu } : { t: x.tid }) };
+  if (x.ways[how].invite) return undefined; // the one who was invited reports back
+  const ts = x.change ? x.kept.map(i => i.t) : x.items ? x.items.filter(i => i.stuck).map(i => i.t) : [x.tid];
+  return ts.length ? { at, kind: 'lift', ts, did, ...(x.items && { n: x.n }), ...(x.change && { days: AFTER_RULES.keep }) } : undefined;
+}
 function attempt(x, how) {
   const ex = x.ways[how].invite;
   change(x, s => {
-    s.end = 'try'; s.how = how;
+    s.end = 'try'; s.how = how; s.at = Date.now(); s.plan = plan(x, how);
     // Someone already in the new training stays there if this is undone.
-    if (ex && by(ex) && get(ex).end !== 'back') { s.invited = ex; Object.assign(get(ex), { end: 'back', read: 1 }); answers._saved = 0; delete answers._nums; }
+    if (ex && by(ex) && get(ex).end !== 'back') { s.invited = ex; Object.assign(get(ex), { end: 'back', read: 1, plan: plan(by(ex)) }); answers._saved = 0; delete answers._nums; }
   });
 }
 function shake(x) {
@@ -508,13 +533,13 @@ async function load(next) {
     trouble(e);
   }
 }
-const result = () => findings.still.length || findings.exes.length || findings.muscles.length ? 'found' : findings.total < RULES.enoughWorkouts ? 'few' : 'clean';
+const result = () => findings.after.length || findings.still.length || findings.exes.length || findings.muscles.length ? 'found' : findings.total < RULES.enoughWorkouts ? 'few' : 'clean';
 function trouble(e) {
   if (e.code === 'signed_out') { disconnect().catch(forget); me = { connected: false }; mode = null; history_('#ended'); } else history_(e.code === 'scope' ? '#scope' : '#error');
 }
 
 function found() {
-  const { still, muscles, total, first } = findings, exes = [...findings.exes, ...muscles.filter(m => m.kind === 'muscle')], met = !exes.length && muscles.length, two = [[still.length, 'still together'], met ? [met, 'you never met'] : [exes.length, exes.length === 1 ? 'ex' : 'exes']];
+  const { muscles, total, first } = findings, still = of('still'), exes = [...findings.exes, ...muscles.filter(m => m.kind === 'muscle')], met = !exes.length && muscles.length, two = [[still.length, 'still together'], met ? [met, 'you never met'] : [exes.length, exes.length === 1 ? 'ex' : 'exes']];
   flow(empty + empty + empty, `<div class="trio3">${CAST('legpress', still.length ? 'annoyed' : 'happy', 116)}${muscles.length ? av({ mu: muscles[0].m, never: met }, met ? 'hopeful' : 'hurt', 116) : CAST('bench', exes.length ? 'hurt' : 'happy', 116, exes.length ? 40 : 0)}</div><h1>We need to talk</h1><p>${plural(total, 'workout')}, going back to ${day(first, 1)}. Here’s who’s been waiting.</p><div class="tally two">${two.map(([n, t]) => `<span><b>${n}</b>${t}</span>`).join('')}</div>`, '<button class="btn go" id="gg">Open your chats</button>', { gg: to(still.length ? 'still' : 'ex') });
 }
 function few() {
