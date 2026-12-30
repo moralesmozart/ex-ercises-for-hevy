@@ -1,5 +1,5 @@
 // Made-up training data, for looking around without a Hevy account.
-import { muscleChat, changeChat } from './copy.js';
+import { muscleChat, changeChat, afterChat } from './copy.js';
 import { ideas } from './muscles.js';
 
 export const TODAY = Date.parse('2026-12-23T12:00');
@@ -74,10 +74,14 @@ export const mine = {
   unit: 'kg', names: { a: 'Leg Extension', b: 'Hip Thrust', c: 'Seated Leg Curl', d: 'Calf Raise' }, templates: { a: ['', 'machine'], b: ['', 'barbell'], c: ['', 'machine'], d: ['', 'machine'] },
   workouts: [{ title: 'Leg day', start: D('2026-12-17'), mins: 58, ex: [['a', 45, 12], ['b', 90, 10], ['c', 35, 12], ['d', 60, 15]].map(([t, kg, reps]) => ({ t, s: Array.from({ length: 3 }, () => ['normal', kg, reps]) })) }]
 };
+// They tried one more rep on 7 December, and three sessions later it's time to talk.
+const tried = { kind: 'after', verdict: 'moved', since: 8, n: 3, up: 1, start: D('2026-12-21'), who: { name: 'Lat Pulldown', equipment: 'machine' }, plan: { key: 'lat-pulldown', at: D('2026-12-07'), kind: 'lift', did: 'One more rep in each set' },
+  items: [{ name: 'Lat Pulldown', was: { kg: 45, reps: 10, sets: 3 }, n: 3, over: 2, up: true, ready: true, seen: [['2026-12-10', 10, 10, 9], ['2026-12-14', 11, 10, 10], ['2026-12-21', 11, 11, 10]].map(([d, ...reps]) => ({ start: D(d), kg: 45, reps })) }] };
 export const chats = () => [
+  afterChat(tried, 'kg'),
+  changeChat(moved, 'kg', undefined, { id: 'overhead-press', n: 'Overhead Press', s: 27 }),
   ...still.map(x => ({ ...x, g: 'still', day: D(x.day), eq: EQ[x.n] })),
   ...ruts.map(x => ({ ...x, g: 'still', rut: 1, day: D(x.day), recent: x.recent?.map(([d, ...reps]) => ({ start: D(d), rows: reps.map(r => [x.kg, r]) })) })),
-  changeChat(moved, 'kg', undefined, { id: 'overhead-press', n: 'Overhead Press', s: 27 }),
   ...muscles().map(f => muscleChat(f, 'kg')),
   ...exes.map(x => ({ ...x, g: 'ex', first: D(x.first), last: D(x.last), eq: EQ[x.n] })),
   ...setups.map(x => ({ ...x, g: 'set', day: D(x.day), ex: x.ex.map(e => ({ ...e, eq: EQ[e.n] })) }))

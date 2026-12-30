@@ -6,6 +6,7 @@
 
 import { forgotten, works, MUSCLES } from './muscles.js';
 import { changed } from './changes.js';
+import { outcome } from './after.js';
 
 export const RULES = {
   stillDays: 90,      // only mention odd numbers from the last three months
@@ -143,7 +144,8 @@ function check(session, earlier) {
 
 const topSet = rows => { const l = rows.filter(r => r[1] > 0); return l.length ? l.reduce((a, b) => strength(b[0] || 1, b[1]) > strength(a[0] || 1, a[1]) ? b : a) : null; };
 
-export function analyse({ workouts, names, templates }, now = Date.now()) {
+// plans = what someone chose to try earlier, as { key, at, kind, ts, t, m, did, days, until }
+export function analyse({ workouts, names, templates }, now = Date.now(), plans = []) {
   const list = [...workouts].sort((a, b) => a.start - b.start), still = [], exes = [], together = [], ruts = [], exercises = byExercise(list);
   for (const [t, sessions] of exercises) {
     const [type, equipment, muscle] = templates[t] || [], who = { t, name: names[t], equipment, muscle };
@@ -181,13 +183,21 @@ export function analyse({ workouts, names, templates }, now = Date.now()) {
   const trainings = sameTrainings(list, exercises, now), spoken = new Set(trainings.flatMap(g => g.items.map(i => i.t)));
   for (const g of trainings) for (const i of g.items) { const [, equipment, muscle] = templates[i.t] || []; Object.assign(i, { name: names[i.t], equipment, muscle }); }
   still.push(...trainings, ...ruts.filter(r => !spoken.has(r.t)).sort((a, b) => a.since - b.since).slice(0, RULES.rutMost));
-  const scores = t => comparable(exercises.get(t)).map(s => ({ start: s.start, top: s.top, value: Math.max(...s.rows.map(r => strength(r[0], r[1]))) }));
+  const scores = t => comparable(exercises.get(t)).map(s => { const set = s.rows.reduce((a, b) => strength(b[0], b[1]) > strength(a[0], a[1]) ? b : a).slice(0, 2); return { start: s.start, top: s.top, set, value: strength(...set) }; });
   const change = changed(list, together.map(e => ({ t: e.t, at: e.first, sessions: e.sessions })), exes.map(e => ({ t: e.t, at: e.last, sessions: e.sessions })),
     together.filter(e => hasWeight(templates[e.t]?.[0], exercises.get(e.t))).map(e => e.t), scores, now);
   if (change) {
     for (const k of ['came', 'left', 'kept']) for (const i of change[k]) { const [, equipment, muscle] = templates[i.t] || []; Object.assign(i, { name: names[i.t], equipment, muscle }); }
-    still.push(change);
+    still.unshift(change); // the biggest news in a log, and the easiest to miss
   }
+  const worked = p => p.m ? list.filter(w => w.ex.some(e => works(names[e.t], templates[e.t])?.[p.m] === 1)).map(w => w.start) : (exercises.get(p.t) || []).map(s => s.start);
+  const known = t => { const [, equipment, muscle] = templates[t] || []; return { name: names[t], equipment, muscle }; };
+  const after = plans.flatMap(p => {
+    const r = outcome(p, list, t => comparable(exercises.get(t) || []), worked, now);
+    if (!r) return [];
+    for (const i of r.items || []) Object.assign(i, known(i.t));
+    return [{ ...r, kind: 'after', plan: p, start: list.at(-1).start, who: p.m ? { m: p.m, name: MUSCLES[p.m].n } : known(p.t || r.items[0].t) }];
+  }).sort((a, b) => b.plan.at - a.plan.at);
   exes.sort((a, b) => b.sessions - a.sessions || b.last - a.last);
   together.sort((a, b) => b.sessions - a.sessions);
   const muscles = forgotten(list, names, templates, exercises, now);
@@ -195,5 +205,5 @@ export function analyse({ workouts, names, templates }, now = Date.now()) {
     const [, equipment, muscle] = templates[t] || [], last = sessions.at(-1), best = topSet(last.rows);
     return { t, name: names[t], equipment, muscle, helps, sessions: sessions.length, last: last.start, best: best && [best[0] || null, best[1]] };
   });
-  return { still, exes, muscles, couples: together.slice(0, 3), total: list.length, first: list[0]?.start ?? null };
+  return { after, still, exes, muscles, couples: together.slice(0, 3), total: list.length, first: list[0]?.start ?? null };
 }

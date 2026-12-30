@@ -13,7 +13,7 @@ export const CHANGE_RULES = {
 const DAY = 864e5;
 const mid = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
-// came and left are { t, at, sessions }. scores(t) gives the best set of each session as { start, top, value }.
+// came and left are { t, at, sessions }. scores(t) gives the best set of each session as { start, top, set, value }.
 export function changed(list, came, left, stayed, scores, now) {
   const R = CHANGE_RULES;
   if (!list.length) return null;
@@ -28,7 +28,7 @@ export function changed(list, came, left, stayed, scores, now) {
     const s = scores(t), old = s.filter(x => x.start < from && x.start >= from - R.before * DAY).slice(-R.look), is = s.filter(x => x.start > to).slice(-R.look);
     if (old.length < R.look || is.length < R.look) return [];
     const by = mid(is.map(x => x.value)) / mid(old.map(x => x.value)) - 1;
-    return [{ t, was: mid(old.map(x => x.top)), kg: mid(is.map(x => x.top)), by, way: by > R.same ? 'up' : by < -R.same ? 'down' : 'same', n: s.length }];
+    return [{ t, was: mid(old.map(x => x.top)), kg: mid(is.map(x => x.top)), by, way: by > R.same ? 'up' : by < -R.same ? 'down' : 'same', n: s.length, old: old.map(x => x.set), is: is.map(x => x.set) }];
   }).sort((a, b) => b.n - a.n);
   return { kind: 'change', from, to, start: list.at(-1).start, came: group.filter(e => e.in), left: group.filter(e => !e.in), kept, pause,
     pace: [pace(from - R.before * DAY, from), pace(to, Math.max(now, to + DAY))] };

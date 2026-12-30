@@ -21,6 +21,7 @@ The app connects to Hevy, reads the history and builds the chats from it. It is 
 | `public/js/hevy.js` | Reads the history page by page, then only what changed |
 | `public/js/rules.js` | Decides what counts as odd, stuck or an ex |
 | `public/js/changes.js` | Notices when the training changed, and compares the exercises that stayed |
+| `public/js/after.js` | Looks again after someone tried something, and says what the log shows |
 | `public/js/muscles.js` | Knows which exercise works which muscle, and which muscles were forgotten |
 | `public/js/link.js` | Packs one workout into a link, and checks a link that comes in |
 | `public/js/copy.js` | What each character says |
@@ -40,6 +41,14 @@ A link can be edited by anyone, so `link.js` treats it as untrusted: it limits t
 Two or more exercises that came or went within three weeks count as a change, with eight weeks of history before it and at least four weeks since. For the exercises that stayed, the app compares the best sets of the last four sessions before with the last four now, and calls anything within 5% about the same. Even tested one-rep maxes vary by a median of 4.2% ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC7367986)). After a break of more than four weeks it says it can't tell.
 
 It describes what the log shows. It never says the change was the reason.
+
+## What happened next
+
+When someone picks something to try, the character comes back. After three sessions (four weeks for a changed training) the app counts how many went past the old best of the four sessions before: heavier, or more reps or sets at the same weight. It only says things moved when at least two sessions, and at least half of them, went past it. In a simulated lifter whose reps vary by about one but who isn't improving, that happened in about 6% of cases. The price is caution: with one real extra rep, it says "not yet" more often than not.
+
+After a break of more than four weeks, or ten trainings with too few sessions, it says it can't tell. It never says the idea was the reason. The plan and the answers stay in the person's browser.
+
+Every chat also says what the log can't tell, such as whether you were ill, resting or training somewhere else.
 
 ## When you're stuck
 
