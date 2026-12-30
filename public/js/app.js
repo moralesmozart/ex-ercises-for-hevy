@@ -1,9 +1,10 @@
 // Ex-ercises: the screens and the chats.
 import { analyse, RULES } from './rules.js';
-import { exChat, muscleChat, oddChat, rutChat, trainingChat, changeChat } from './copy.js';
+import { exChat, muscleChat, oddChat, rutChat, trainingChat, changeChat, setupChat } from './copy.js';
 import { MUSCLE_RULES } from './muscles.js';
 import { CHANGE_RULES } from './changes.js';
 import { history, whoami, saved, disconnect, forget } from './hevy.js';
+import { setup, pack, unpack, nameOf } from './link.js';
 import * as sample from './sample.js';
 import { esc, day, shortDay, month, list, plural, inUnit, lighter } from './format.js';
 
@@ -12,13 +13,39 @@ const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const INFO = icon('<circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7v.1"/>'), TICK = icon('<path d="M5 12l5 5 9-10"/>'), CROSS = icon('<path d="M6 6l12 12M18 6L6 18"/>'), BACK = icon('<path d="M15 5l-7 7 7 7"/>');
 const SNOOZE_DAYS = 30, DAY = 864e5;
 
-// ---------- where the chats come from: 'hevy' or 'sample'
+// ---------- where the chats come from: 'hevy', 'sample', or 'guest' for someone who only opened a friend's link
 const remember = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private window */ } }, drop(k) { try { localStorage.removeItem(k); } catch { /* private window */ } } };
 let mode = null, me = { connected: false }, chats = [], findings = null, unit = 'kg', answers = {};
-const real = () => mode === 'hevy', today = () => real() ? Date.now() : sample.TODAY;
-const answersKey = () => real() ? `ex-answers:${me.id}` : 'ex-answers:sample';
+const real = () => mode === 'hevy', guest = () => mode === 'guest', today = () => mode === 'sample' ? sample.TODAY : Date.now();
+const answersKey = () => real() ? `ex-answers:${me.id}` : `ex-answers:${mode}`;
 const get = i => answers[i] ??= {}, save = () => remember.set(answersKey(), JSON.stringify(answers));
 function openAnswers() { try { answers = JSON.parse(remember.get(answersKey())) || {}; } catch { answers = {}; } }
+
+// ---------- set-ups that came by link, kept in this browser
+const SETUPS = 'ex-setups', KEPT = 12;
+const arrived = () => { try { const a = JSON.parse(remember.get(SETUPS)); return Array.isArray(a) ? a.filter(l => typeof l === 'string') : []; } catch { return []; } };
+function visitors(h) {
+  // Your own last time: the heaviest set of the latest session.
+  const mine = e => {
+    const id = h?.names[e.t] ? e.t : h && Object.keys(h.names).find(t => h.names[t].toLowerCase() === e.n.toLowerCase());
+    const last = id && h.workouts.filter(w => w.ex.some(x => x.t === id)).sort((a, b) => b.start - a.start)[0];
+    const sets = last?.ex.find(x => x.t === id).s.filter(s => s[0] !== 'warmup' && s[2] > 0 && (s[1] > 0 || e.sets.every(r => r[0] == null))) || [];
+    return sets.length ? sets.reduce((a, b) => (b[1] || 0) > (a[1] || 0) ? b : a).slice(1, 3) : null;
+  };
+  return arrived().flatMap(l => { const s = unpack(l); return s ? [setupChat(s, `su-${nameOf(l)}`, unit, mine)] : []; });
+}
+function useGuest() {
+  mode = 'guest'; remember.set('ex-mode', mode); findings = null;
+  unit = unpack(arrived()[0])?.unit || 'kg';
+  openAnswers(); chats = visitors();
+}
+function arrive(link) {
+  if (!unpack(link)) return history_('#badlink');
+  remember.set(SETUPS, JSON.stringify([link, ...arrived().filter(l => l !== link)].slice(0, KEPT)));
+  const h = me.connected && saved(me.id);
+  if (h) useHistory(h); else useGuest();
+  history_(`#su-${nameOf(link)}`); // the workout leaves the address bar
+}
 
 function useSample() {
   mode = 'sample'; remember.set('ex-mode', mode); unit = 'kg'; findings = null;
@@ -42,7 +69,9 @@ function useHistory(h) {
   for (const x of muscles) if (!answers[x.id] && x.keys.every(k => told[k])) { const { end, at } = told[x.keys[0]]; answers[x.id] = { end, at, read: 1, keys: x.keys }; }
   // An ex that works the same muscles could freshen up a stuck training.
   const invite = f => { const m = new Set(f.items.map(i => i.muscle).filter(Boolean)); return exes.find(x => m.has(x.mg)); };
-  chats = [...findings.still.map(f => f.kind === 'rut' ? wake(a => rutChat(f, unit, a)) : f.kind === 'training' ? wake(a => trainingChat(f, unit, a, invite(f)))  : f.kind === 'change' ? wake(a => changeChat(f, unit, a, exes.find(x => f.left.some(e => x.id.startsWith(`ex-${e.t}-`))))) : oddChat(f, unit)), ...muscles, ...exes];
+  chats = [...findings.still.map(f => f.kind === 'rut' ? wake(a => rutChat(f, unit, a)) : f.kind === 'training' ? wake(a => trainingChat(f, unit, a, invite(f)))  : f.kind === 'change' ? wake(a => changeChat(f, unit, a, exes.find(x => f.left.some(e => x.id.startsWith(`ex-${e.t}-`))))) : oddChat(f, unit)), ...muscles, ...exes, ...visitors(h)];
+  // What they answered before connecting still counts.
+  try { const before = JSON.parse(remember.get('ex-answers:guest')) || {}; for (const x of of('set')) if (before[x.id]) answers[x.id] ??= before[x.id]; } catch { /* nothing before */ }
   save();
 }
 
@@ -58,7 +87,7 @@ function moodOf(x) {
   if (x.g === 'still') return !s.end ? 'annoyed' : s.pick === 2 ? 'over' : 'happy';
   return s.end === 'back' ? 'happy' : s.end ? 'over' : x.never ? 'hopeful' : x.t % 2 ? 'hurt' : 'nostalgic';
 }
-const who = (x, size) => x.g === 'set' ? `<span class="face" style="width:${size}px;height:${size}px">${sample.friends[x.a]}</span>`
+const who = (x, size) => x.link ? CAST('bag', get(x.id).end ? get(x.id).pick === 2 ? 'nostalgic' : 'happy' : 'hopeful', size) : x.g === 'set' ? `<span class="face" style="width:${size}px;height:${size}px">${sample.friends[x.a]}</span>`
   : av(x.look || x, moodOf(x), size, x.rut ? x.kg : x.g === 'ex' ? x.w[0] : topKg(x), x.last && x.g === 'ex' && get(x.id).end !== 'back' ? weeksAgo(x.last) : 0);
 
 // ---------- the three areas
@@ -68,7 +97,7 @@ const G = {
   ex: { n: 'Exes', h: 'Exes', p: 'Exercises and muscles that slipped out of your training.', land: 'The exercises and muscles you stopped seeing. Bring them back into a new training, or snooze them.',
     i: () => `<p>An exercise becomes an ex after <b>${RULES.exTrainings} trainings without it</b>, if that is also three times longer than your usual gap.</p><p>We count trainings, not weeks, so a holiday never ends a relationship.</p><p>A <b>muscle</b> becomes an ex after ${MUSCLE_RULES.trainings} trainings and four weeks without real work. We start from the muscles Hevy lists for each exercise, and correct them with published studies. A muscle that only helps counts as half a set, so rows still count for Biceps. Squats do little for Hamstrings, so they don’t count there.</p><p class="small">Your log shows when you stopped, not why. If it was an injury, or you train it outside Hevy, tell them it’s on purpose and they’ll stop asking. This is a joke with real numbers, not training or medical advice.</p>` },
   set: { n: 'Set-ups', h: 'Set-ups', p: 'You trained together, but only your friend logged it.', land: 'You trained together, but only your friend logged it. Swap in your numbers and it’s yours too.',
-    i: () => '<p>A set-up is one workout that a friend chose to share with you.</p><p>You change the numbers and check them before anything is added to your Hevy.</p><p class="small">For now, set-ups only work with sample data.</p>' }
+    i: () => '<p>A set-up is one workout that a friend chose to share with you.</p><p>They send you a link, and you don’t need an account to open it.</p><p>You put in your own numbers and copy the result. This version can’t add it to your Hevy for you yet.</p><p class="small">The workout travels inside the link, so it never reaches our server. Anyone who has the link can open it.</p>' }
 };
 const by = i => chats.find(x => x.id === i), of = g => chats.filter(x => x.g === g);
 const open1 = g => of(g).filter(x => { const s = get(x.id); return !s.end || (g === 'still' && !x.rut && s.pick !== 2 && !s.fixed); }).length;
@@ -95,7 +124,7 @@ const amount = w => w[0] == null ? (w[1] ? `${w[1]} reps` : '') : `${inUnit(w[0]
 // ---------- what each chat says. A line is [text, 0 theirs | 1 mine | 2 card]
 const WAY = { up: 'Going up', same: 'About the same', down: 'Going down' };
 function card(x) {
-  if (x.g === 'set') return `<div class="row">${who(x, 40)}<span><b>${esc(x.who)}</b><br><span class="small">${day(x.day, 1)}</span></span></div><p>${esc(x.note)}</p><div class="st">${stats(x.len, x.ex.reduce((s, e) => s + e.s * e.t[0] * e.t[1], 0), x.ex.reduce((a, e) => a + e.s, 0))}</div><ul>${x.ex.map(e => `<li>${av(e, 'hopeful', 38, e.t[0])}<span>${e.s} sets ${esc(e.n)}</span></li>`).join('')}</ul>`;
+  if (x.g === 'set') return `<div class="row">${who(x, 40)}<span><b>${esc(x.who)}</b><br><span class="small">${day(x.day, 1)}</span></span></div>${x.note ? `<p>${esc(x.note)}</p>` : ''}<div class="st">${stats(x.len, x.ex.reduce((s, e) => s + (e.sets || Array(e.s).fill(e.t)).reduce((a, [w, r]) => a + inUnit(w || 0, unit) * r, 0), 0), x.ex.reduce((a, e) => a + e.s, 0))}</div><ul>${x.ex.map(e => `<li>${av(e, 'hopeful', 38, e.t[0])}<span>${e.timed ? '' : `${plural(e.s, 'set')} `}${esc(e.n)}</span></li>`).join('')}</ul>`;
   if (x.never) return `<div class="row">${who(x, 112)}<b class="nm">${esc(x.n)}</b></div><div class="st"><span>Together<b>Never</b></span><span>Your trainings<b>${x.t}</b></span></div>`;
   if (x.g === 'ex') return `<div class="row">${who(x, x.mu ? 112 : 44)}<b class="nm">${esc(x.n)}</b></div>${x.also?.length ? `<p class="also">With ${esc(list(x.also))}</p>` : ''}<div class="st"><span>Together<b>${plural(x.s, 'time')}</b></span><span>Last seen<b>${shortDay(x.last)}</b></span><span>Without you<b>${x.t} trainings</b></span></div>`;
   if (x.kept) return `<div class="row">${who(x, 44)}<b class="nm">${esc(x.n)}</b></div>${x.kept.length ? `<div class="tb mini kept"><div class="hd"><span></span><span>Before</span><span>Now</span></div>${x.kept.slice(0, 5).map(i => `<div class="it"><span>${esc(i.name)}</span><span>${inUnit(i.was, unit)} ${unit}</span><span>${inUnit(i.kg, unit)} ${unit}<small>${WAY[i.way]}</small></span></div>`).join('')}</div>` : ''}`;
@@ -119,7 +148,7 @@ function lines(x) {
     x.ask.slice(0, s.ex || 0).forEach(([a, b]) => L.push([a, 1], [b]));
     if (s.end) L.push([s.end === 'back' ? (x.picks ? `Let’s do ${x.picks[s.how]?.n}. It’s in my new training.` : 'Come back. You’re in my new training.') : s.end === 'fine' ? 'It’s on purpose.' : 'Not now. Snooze.', 1], [x[s.end]]);
   }
-  if (x.g === 'set' && s.end) L.push([SAY[s.pick], 1], [['So it’s official. I’m in your log, with YOUR numbers.', 'Great. I’ll wait in your routines. No pressure. Some pressure.', x.no][s.pick]]);
+  if (x.g === 'set' && s.end) L.push([SAY[s.pick], 1], [x.link && s.pick < 2 ? ['Look at you, with your OWN numbers. Put me in your Hevy before we both forget.', 'Great. Keep me somewhere safe. No pressure. Some pressure.'][s.pick] : ['So it’s official. I’m in your log, with YOUR numbers.', 'Great. I’ll wait in your routines. No pressure. Some pressure.', x.no][s.pick]]);
   return L;
 }
 function label(x) {
@@ -127,7 +156,7 @@ function label(x) {
   if (!s.end) return '';
   if (x.rut) return { try: x.ways[s.how]?.stamp || 'Trying something new', fine: 'On purpose', stay: 'Snoozed' }[s.end];
   if (x.g === 'still') return s.pick === 2 ? 'Left as it is' : s.fixed ? 'Fixed' : 'Ready to fix';
-  return x.g === 'ex' ? { back: 'In your new training', fine: 'On purpose', stay: 'Snoozed' }[s.end] : ['Added to your log', 'Saved as a routine', 'Ignored'][s.pick];
+  return x.g === 'ex' ? { back: 'In your new training', fine: 'On purpose', stay: 'Snoozed' }[s.end] : (x.link ? ['Ready for your log', 'Ready for later', 'Ignored'] : ['Added to your log', 'Saved as a routine', 'Ignored'])[s.pick];
 }
 const hint = x => x.rut ? x.hint : x.g === 'still' ? 'Odd number' : x.never ? 'Never met' : x.g === 'ex' ? `${x.t} trainings ago` : x.via;
 
@@ -135,8 +164,8 @@ const hint = x => x.rut ? x.hint : x.g === 'still' ? 'Odd number' : x.never ? 'N
 const FIRST = 12;
 let showAll = false;
 function paint() {
-  const g = G[tab], L = of(tab).sort((a, b) => !!get(a.id).end - !!get(b.id).end), D = draft(), left = open1(tab), soon = tab === 'set' && real();
-  const intro = soon ? 'Soon a friend will be able to send you their workout by link.' : left ? g.p : 'All sorted. Nobody here is mad at you.';
+  const g = G[tab], L = of(tab).sort((a, b) => !!get(a.id).end - !!get(b.id).end), D = draft(), left = open1(tab), apart = guest() && tab !== 'set', none = tab === 'set' && !L.length;
+  const intro = apart ? 'Connect your Hevy, and they’ll tell you what they see.' : none ? 'When a friend sends you a link, their workout shows up here. You can send yours too.' : left ? g.p : 'All sorted. Nobody here is mad at you.';
   const shown = showAll ? L : L.slice(0, FIRST);
   $('tabs').innerHTML = Object.entries(G).map(([k, v]) => {
     const n = of(k).filter(x => !get(x.id).read).length;
@@ -145,10 +174,10 @@ function paint() {
   $('inbox').innerHTML = `<div class="intro"><h3>${g.h}</h3><p>${intro}</p><button class="ic" id="gi" aria-label="How ${g.n} works">${INFO}</button></div>`
     + (tab === 'ex' && D.length ? `<button class="newt ${answers._saved ? 'ok' : ''}" id="nt"><span><b>${answers._saved && !real() ? 'Saved to your routines' : 'Your new training'}</b><small>${esc(list(D.map(x => x.n)))}</small></span><b>${answers._saved ? 'See it' : 'Review'}</b></button>` : '')
     + shown.map(row).join('')
-    + `<div class="foot">${L.length > shown.length ? `<button class="btn" id="more">Show all ${L.length}</button>` : ''}${tab === 'ex' && L.some(x => x.first) ? '<button class="btn" id="pat">See how long you lasted</button>' : ''}${soon ? '<button class="btn go" id="try">See one with sample data</button>' : ''}${real() ? '' : `<p class="small">Sample data.</p><button class="btn go" id="conn">${me.connected ? 'Back to my own chats' : 'Connect with Hevy'}</button>`}</div>`;
+    + `<div class="foot">${L.length > shown.length ? `<button class="btn" id="more">Show all ${L.length}</button>` : ''}${tab === 'ex' && L.some(x => x.first) ? '<button class="btn" id="pat">See how long you lasted</button>' : ''}${tab === 'set' && !guest() ? '<button class="btn go" id="send">Share one of my workouts</button>' : ''}${none || guest() ? '<button class="btn" id="try">See sample data</button>' : ''}${real() ? '' : `${guest() ? '' : '<p class="small">Sample data.</p>'}<button class="btn go" id="conn">${me.connected && !guest() ? 'Back to my own chats' : 'Connect with Hevy'}</button>`}</div>`;
   const on = {
     gi: () => sheet(`<h3>${g.n}</h3>${g.i()}${btns('Got it')}`, { y: shut }), more() { showAll = true; paint(); }, pat: lasted,
-    nt: () => answers._saved ? seeDraft() : fit(DR(), 1, answers._nums), try() { useSample(); route(); }, conn: () => { location.hash = me.connected ? 'load' : 'connect'; }
+    nt: () => answers._saved ? seeDraft() : fit(DR(), 1, answers._nums), try() { useSample(); route(); }, send: choose, conn: () => { location.hash = me.connected ? 'load' : 'connect'; }
   };
   for (const k in on) if ($(k)) $(k).onclick = on[k];
   $('none').innerHTML = `${area(tab, 240)}<h2>${g.h}</h2><p>${intro}</p>`;
@@ -252,6 +281,7 @@ function replies(x) {
     else show(two(['u', 'Change my mind'], ['sh', 'Share this chat'], 1), { u: again, sh: tell });
   } else if (!s.end) show(`<button class="btn go" id="a">${SAY[0]}</button>${two(['b', SAY[1]], ['c', SAY[2]])}`, { a: () => fit(x, 0), b: () => fit(x, 1), c: () => change(x, s => { s.pick = 2; s.end = 1; }) });
   else if (s.pick === 2) show('<button class="btn" id="u">Change my mind</button>', { u: again });
+  else if (x.link) show(two(['u', 'Change my mind'], ['f', 'See my numbers'], 1), { u: again, f: () => sure(x, s.pick, s.nums) });
   else show('<button class="btn go" id="see">See what was saved</button>', { see: () => sheet(`<h3>${s.pick ? 'In your routines' : 'In your log'}</h3>${rows(x, s.nums)}<p class="small">This is sample data, so nothing was really sent.</p>${btns('Got it', 'Undo in this sample')}`, { y: shut, n() { shut(); redo(x); } }) });
   down();
 }
@@ -310,11 +340,13 @@ function sum(a, bw) {
 }
 const told = (e, n) => e.timed ? e.fresh ? 'as long as feels fine' : 'your usual time or distance' : sum(n, e.bw);
 const rows = (x, N) => `<dl>${x.ex.map((e, i) => e.timed || N[i]?.length ? `<dt>${esc(e.n)}</dt><dd>${told(e, N[i])}</dd>` : '').join('')}</dl>`;
+// Numbers from your last time are only a guess at what you did with a friend, so those start without a tick.
 function fit(x, k, nums) {
-  nums = nums ? nums.map(a => a.map(s => [...s])) : x.ex.map(e => Array.from({ length: e.s }, () => e.me ? [...e.me, 1, 0] : ['', e.t[1], 0, 1]));
+  nums = nums ? nums.map(a => a.map(s => [...s])) : x.ex.map(e => Array.from({ length: e.s }, (_, j) => e.me ? [...e.me, x.link ? 0 : 1, 0] : ['', (e.sets?.[j] || e.t)[1], 0, 1]));
   const dr = x.id === 'draft';
-  const line = (e, i, s, j) => `<div class="rw ${k ? 'rt' : s[2] ? 'on' : ''}" data-i="${i}" data-j="${j}"><span class="n">${j + 1}</span><span class="pr">${j < e.s && !e.fresh ? (e.bw ? `${e.t[1]} reps` : `${inUnit(e.t[0], unit)}${unit} × ${e.t[1]}`) : '–'}</span>${e.bw ? '<span class="bw">Body</span>' : `<input type="number" inputmode="decimal" min="0" max="2000" step="any" placeholder="–" value="${s[0]}" data-c="0" aria-label="${esc(e.n)}, set ${j + 1}, ${unit}">`}<input type="number" inputmode="numeric" min="1" max="999" step="1" placeholder="–" value="${s[1]}" data-c="1" aria-label="${esc(e.n)}, set ${j + 1}, reps"><button class="tk" ${k ? `aria-label="Remove set ${j + 1}"` : `aria-pressed="${!!s[2]}" aria-label="I did set ${j + 1}"`}><span>${k ? CROSS : TICK}</span></button></div>`;
-  const about = e => e.fresh ? (e.timed ? 'New to you. Hold it for as long as feels fine.' : e.bw ? 'New to you. Do as many as feel fine.' : 'New to you. Start light and add your weight.') : e.timed ? 'No reps in your log, so go by time or distance' : dr ? (e.bw ? 'Same reps as last time' : 'A little lighter, to say sorry') : e.me ? `Your last time: ${e.me[0]} ${unit} × ${e.me[1]}` : k ? 'New to you. You can choose the weight later.' : 'New to you. Add your weight.';
+  const prev = ([w, r], bw) => bw || w == null ? `${r} reps` : `${inUnit(w, unit)}${unit} × ${r}`;
+  const line = (e, i, s, j) => `<div class="rw ${k ? 'rt' : s[2] ? 'on' : ''}" data-i="${i}" data-j="${j}"><span class="n">${j + 1}</span><span class="pr">${j < e.s && !e.fresh ? prev(e.sets?.[j] || e.t, e.bw) : '–'}</span>${e.bw ? '<span class="bw">Body</span>' : `<input type="number" inputmode="decimal" min="0" max="2000" step="any" placeholder="–" value="${s[0]}" data-c="0" aria-label="${esc(e.n)}, set ${j + 1}, ${unit}">`}<input type="number" inputmode="numeric" min="1" max="999" step="1" placeholder="–" value="${s[1]}" data-c="1" aria-label="${esc(e.n)}, set ${j + 1}, reps"><button class="tk" ${k ? `aria-label="Remove set ${j + 1}"` : `aria-pressed="${!!s[2]}" aria-label="I did set ${j + 1}"`}><span>${k ? CROSS : TICK}</span></button></div>`;
+  const about = e => e.fresh ? (e.timed ? 'New to you. Hold it for as long as feels fine.' : e.bw ? 'New to you. Do as many as feel fine.' : 'New to you. Start light and add your weight.') : e.timed ? x.link ? 'No reps here, so go by time or distance' : 'No reps in your log, so go by time or distance' : x.link && !e.me ? e.bw ? 'Put in your own reps.' : k ? 'You can choose the weight later.' : 'Put in your own weight.' : dr ? (e.bw ? 'Same reps as last time' : 'A little lighter, to say sorry') : e.me ? `Your last time: ${e.bw ? '' : `${e.me[0]} ${unit} × `}${e.me[1]}${e.bw ? ' reps' : ''}` : k ? 'New to you. You can choose the weight later.' : 'New to you. Add your weight.';
   const table = (e, i) => e.timed ? '' : `<div class="tb"><div class="hd"><span>Set</span><span>${esc(x.who)}</span><span>${unit}</span><span>Reps</span>${k ? '<span></span>' : TICK}</div>${nums[i].map((s, j) => line(e, i, s, j)).join('')}</div><button class="add" data-add="${i}">+ Add Set</button>`;
   sheet(`<div class="eh"><button class="ic" id="n" aria-label="Close">${CROSS}</button><h3>${dr ? 'Your new training' : k ? 'Make it yours' : 'What did you lift?'}</h3><button class="btn go" id="y">${k ? 'Save' : 'Finish'}</button></div><div class="st ${dr ? '' : 'live'}" id="est"></div><div class="eb" id="eb"></div>`, {
     y() {
@@ -350,6 +382,13 @@ function sure(x, k, nums) {
   const dr = x.id === 'draft', keep = nums.map(a => a.filter(s => k || s[2])), out = nums.flat().length - keep.flat().length;
   const keepDraft = () => { answers._saved = 1; answers._nums = keep; save(); paint(); };
   if (dr && real()) { keepDraft(); return seeDraft(); }
+  if (x.link) {
+    const head = `${x.n}, ${day(x.day, 1)}`, body = x.ex.map((e, i) => e.timed || keep[i].length ? `${e.n}: ${told(e, keep[i])}` : '').filter(Boolean).join('\n');
+    const done = () => { if (get(x.id).end) return; change(x, s => { s.pick = k; s.nums = keep; s.end = 1; }); };
+    return sheet(`<h3>${k ? 'Your version, for later' : 'Your version'}</h3>${rows(x, keep)}<p class="small">${out ? `${plural(out, 'set')} without a tick ${out > 1 ? 'are' : 'is'} left out. ` : ''}This version can’t write to Hevy yet, so copy it and add it there yourself${k ? '' : `, on ${day(x.day)}`}. ${esc(x.who)} won’t see your numbers.</p>${btns('Copy it', get(x.id).end ? 'Close' : 'Change the numbers')}`, {
+      async y() { if (await copy(`${head}${keep.flat().some(v => +v[0]) ? ` (weights in ${unit})` : ''}\n${body}`, 'Copied, with your numbers')) { shut(); done(); } }, n: get(x.id).end ? shut : () => fit(x, k, nums)
+    });
+  }
   sheet(`<h3>${k ? 'Save it as a routine?' : 'Add it to your Hevy log?'}</h3>${k ? '' : `<dl><dt>When</dt><dd>${day(x.day)}</dd><dt>Length</dt><dd>${x.len} min</dd><dt>Who can see it</dt><dd>Only you</dd></dl>`}${rows(x, keep)}<p class="small">${out ? `${plural(out, 'set')} without a tick ${out > 1 ? 'are' : 'is'} left out. ` : ''}${k ? 'Nothing goes in your log until you train.' : 'This adds one new workout. Only add it if you really did it.'} ${dr ? '' : `${esc(x.who)} won’t see your weights. `}In this sample, nothing is sent to Hevy.</p>${btns(k ? 'Save routine' : 'Add to my workouts', 'Change the numbers')}`, {
     y() { shut(); if (dr) { keepDraft(); toast('Saved. Try not to ghost them again.'); } else change(x, s => { s.pick = k; s.nums = keep; s.end = 1; }); },
     n: () => fit(x, k, nums)
@@ -360,26 +399,44 @@ function sure(x, k, nums) {
 $('info').onclick = () => {
   const x = by(cur), g = G[x.g], set = x.g === 'set';
   const f = x.mu ? x.facts : x.g === 'ex' ? [['First session', day(x.first, 1)], ['Last session', day(x.last, 1)], ['Sessions together', x.s], ...(amount(x.w) ? [['Best set that day', amount(x.w)]] : []), ['Trainings without it', x.t]]
-    : set ? [['Trained', day(x.day)], ['Length', x.len + ' min'], ...x.ex.map(e => [e.n, `${e.s} sets, ${e.t[0]} kg × ${e.t[1]}`])] : x.rut ? x.facts : [['Workout', day(x.day, 1)], ...x.facts];
+    : set ? [['Trained', day(x.day)], ...(x.len ? [['Length', x.len + ' min']] : []), ...x.ex.map(e => [e.n, e.timed ? 'By time or distance' : `${plural(e.s, 'set')}, ${amount(e.t)}`])] : x.rut ? x.facts : [['Workout', day(x.day, 1)], ...x.facts];
   sheet(`<h3>${set ? `What ${esc(x.who)} sent` : 'The receipts'}</h3><dl>${f.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl><p class="small">${set ? `${esc(x.who)} chose to share this one workout. You can’t see the rest of their log here, and they can’t see yours.` : `The numbers come from the log. The feelings are ours.${x.mu ? ' An exercise that mainly works a muscle counts as a full set, and one that only helps counts as half.' : ''}`}</p>${btns('Got it', set ? '' : 'Why am I seeing this?')}`, { y: shut, n: () => sheet(`<h3>${g.n}</h3>${g.i()}${btns('Got it')}`, { y: shut }) });
 };
-async function copy(t, done) { try { await navigator.clipboard.writeText(t); toast(done); } catch { toast('Copying is blocked in this window'); } }
+async function copy(t, done) { try { await navigator.clipboard.writeText(t); toast(done); return true; } catch { toast('Copying is blocked here. Select the text instead.'); return false; } }
+// ---------- set-ups: send one of your own workouts as a link
+function choose() {
+  const h = real() ? saved(me.id) : sample.mine, L = h ? h.workouts.filter(w => w.ex.length).sort((a, b) => b.start - a.start).slice(0, 10) : [];
+  if (!L.length) return toast('No workouts to share yet');
+  sheet(`<h3>Which workout?</h3><p>Pick one you did with a friend. They’ll put in their own numbers.</p><div class="ways">${L.map((w, i) => `<button class="btn" data-w="${i}"><b>${esc(w.title || 'Workout')}</b><span>${day(w.start)}, ${plural(w.ex.length, 'exercise')}</span></button>`).join('')}</div><div class="btns"><button class="btn" id="n">Not today</button></div>`, { n: shut });
+  $('sheet').querySelectorAll('[data-w]').forEach(b => { b.onclick = () => send(L[+b.dataset.w], h); });
+}
+function send(w, h) {
+  const make = () => setup(w, h.names, h.templates, h.unit, $('sn')?.value ?? ''), s = make();
+  const link = () => `${location.origin}/#setup=${pack(make())}`, can = !!navigator.share;
+  sheet(`<h3>Share ${esc(s.title || 'this workout')}</h3><label class="nm1"><span>Your first name, so they know who it’s from</span><input id="sn" maxlength="24" autocomplete="given-name" placeholder="Optional"></label><dl><dt>When</dt><dd>${day(s.start, 1)}</dd>${s.ex.map(e => `<dt>${esc(e.n)}</dt><dd>${e.sets.length ? sum(e.sets.map(([kg, r]) => [inUnit(kg ?? 0, h.unit), r]), e.sets.every(r => r[0] == null)) : 'By time or distance'}</dd>`).join('')}</dl><p class="small">The link holds this and nothing else from your log. Anyone who has it can open it, and you can’t take it back. It never reaches our server.</p><div class="btns"><button class="btn go" id="y">${can ? 'Share link' : 'Copy link'}</button><button class="btn" id="look">See what they’ll see</button></div>`, {
+    async y() {
+      if (!can) { if (await copy(link(), 'Link copied. Send it to your friend.')) shut(); return; }
+      try { await navigator.share({ title: 'A set-up for you', text: 'We trained together. Put in your numbers:', url: link() }); shut(); } catch (e) { if (e.name !== 'AbortError') copy(link(), 'Link copied. Send it to your friend.'); }
+    },
+    look() { const l = link().split('#')[1]; shut(); location.hash = l; }
+  });
+}
 function share(x) {
-  const L = lines(x).filter(l => l[1] !== 2), t = L.map(([a, m]) => (m ? 'Me: ' : x.n + ': ') + a).join('\n') + `\n(Ex-ercises${real() ? '' : ', sample data'})`;
+  const L = lines(x).filter(l => l[1] !== 2), t = L.map(([a, m]) => (m ? 'Me: ' : x.n + ': ') + a).join('\n') + `\n(Ex-ercises${mode === 'sample' ? ', sample data' : ''})`;
   sheet(`<h3>Share this chat</h3><div class="card"><div class="row">${who(x, 52)}<b>${esc(x.n)}</b></div>${L.slice(-4).map(([a, m]) => `<div class="m ${m ? 'me' : ''}">${esc(a)}</div>`).join('')}</div><p class="small">Only you decide where it goes.</p>${btns('Copy as text', 'Close')}`, { y: () => copy(t, 'Copied. Be brave.'), n: shut });
 }
 $('about').onclick = () => {
-  const text = real() ? `<p>Connected as <b>${esc(me.username || 'you')}</b>. We read ${plural(findings.total, 'workout')}${findings.first ? `, back to ${day(findings.first, 1)}` : ''}.</p>` : '<p>You’re looking at made-up data.</p>';
-  sheet(`<h3>About Ex-ercises</h3><p>It reads your workouts, explains what it sees and suggests one thing to try. Every joke is written in advance, with no AI.</p>${text}<p>This version only reads. It never changes anything in Hevy.</p><p class="small">Independent, not made by Hevy.</p>${btns('Got it', real() ? 'Check for new workouts' : 'Start the sample again')}<div class="btns" style="margin-top:-6px"><button class="btn" id="home">See the first page</button>${me.connected ? '<button class="btn" id="dis">Disconnect Hevy</button>' : ''}</div>`, {
+  const text = real() ? `<p>Connected as <b>${esc(me.username || 'you')}</b>. We read ${plural(findings.total, 'workout')}${findings.first ? `, back to ${day(findings.first, 1)}` : ''}.</p>` : guest() ? '<p>You opened a workout that a friend sent you.</p>' : '<p>You’re looking at made-up data.</p>';
+  sheet(`<h3>About Ex-ercises</h3><p>It reads your workouts, explains what it sees and suggests one thing to try. Every joke is written in advance, with no AI.</p>${text}<p>This version only reads. It never changes anything in Hevy.</p><p class="small">Independent, not made by Hevy.</p>${btns('Got it', real() ? 'Check for new workouts' : guest() ? '' : 'Start the sample again')}<div class="btns" style="margin-top:-6px"><button class="btn" id="home">See the first page</button>${me.connected ? '<button class="btn" id="dis">Disconnect Hevy</button>' : ''}</div>`, {
     y: shut, home() { shut(); location.hash = 'home'; }, dis: leave,
     n: real() ? () => { shut(); location.hash = 'load'; } : () => sheet(`<h3>Start again?</h3><p>This clears your answers in this sample. Nothing else is affected.</p>${btns('Clear my answers', 'Keep them')}`, { y() { answers = {}; save(); shut(); history_('#still'); toast('Everyone is mad at you again'); }, n: shut })
   });
 };
 function leave() {
-  sheet(`<h3>Disconnect Hevy?</h3><p>This deletes the connection, the copy of your history in this browser, and your answers. Your workouts in Hevy stay exactly as they are.</p><p class="small">To remove our permission as well, open Hevy and look for Apps and AI plugins.</p>${btns('Disconnect', 'Stay connected')}`, {
+  sheet(`<h3>Disconnect Hevy?</h3><p>This deletes the connection, the copy of your history in this browser, your answers, and the set-ups friends sent you. Your workouts in Hevy stay exactly as they are.</p><p class="small">To remove our permission as well, open Hevy and look for Apps and AI plugins.</p>${btns('Disconnect', 'Stay connected')}`, {
     async y() {
       try { await disconnect(); } catch { return toast('That didn’t work. Try again.'); }
-      remember.drop(`ex-answers:${me.id}`); remember.drop('ex-mode');
+      for (const k of [`ex-answers:${me.id}`, 'ex-answers:guest', SETUPS, 'ex-mode']) remember.drop(k);
       me = { connected: false }; mode = null; chats = []; answers = {}; findings = null;
       shut(); history_('#home'); toast('Disconnected. They’ll get over it.');
     }, n: shut
@@ -390,7 +447,7 @@ function leave() {
 const MEET = [
   { a: ['legpress', 'annoyed'], b: ['legpress', 'happy'], n: 'Leg Press', area: 'Still together', say: ['Hi. I’m Leg Press. We still train together.', 'It’s been 120 kg for two months now. I’ve started finishing your sets for you.'], r: 'Wait. Are we stuck?', then: ['Maybe! I’ll text you when we’re stuck, when a number looks weird, or when your training changes.', 'I’ll tell you what I see, why it may matter and one thing to try.'] },
   { a: ['bench', 'hurt', 40], b: ['bench', 'hopeful', 2], n: 'Bench', area: 'Exes', say: ['Oh. It’s you.', 'You haven’t done split squats since March. I’ve been counting. In trainings.'], r: 'It’s not you, it’s me', then: ['That’s what they all say. I’ll show you which exercises and muscles you stopped seeing.', 'Bring us back, or tell us it’s on purpose. We’ll cope.'] },
-  { a: ['bag', 'hopeful'], b: ['bag', 'happy'], n: 'A friend’s gym bag', area: 'Set-ups', say: ['Psst. You trained with your friend on Saturday.', 'Only one of you wrote it down. It wasn’t you.'], r: 'Can you help?', then: ['That’s my job. Your friend sends you that workout, and you swap in your own weights.', 'I’m still packing, so for now you can try me with sample data.'] }
+  { a: ['bag', 'hopeful'], b: ['bag', 'happy'], n: 'A friend’s gym bag', area: 'Set-ups', say: ['Psst. You trained with your friend on Saturday.', 'Only one of you wrote it down. It wasn’t you.'], r: 'Can you help?', then: ['That’s my job. Your friend sends you that workout as a link, and you put in your own numbers.', 'You can send yours too. They only see the workout you pick.'] }
 ];
 const Fx = $('flow'), cast = (p, size) => CAST(p[0], p[1], size, p[2]);
 const bub = (t, mine) => `<div class="m ${mine ? 'me' : ''}">${t}</div>`;
@@ -424,7 +481,7 @@ function connect() {
     });
 }
 addEventListener('pageshow', e => { if (e.persisted && $('cn1')) $('cn1').disabled = false; });
-const privacy = () => sheet(`<h3>Privacy, in plain words</h3><dl class="pp"><dt>What we use</dt><dd>Your workouts, exercise names, Hevy username and units</dd><dt>What for</dt><dd>Finding where you’re stuck, numbers that look odd, and what changed in your training</dd><dt>Who gets it</dt><dd>Nobody else. It passes from Hevy through our server at Cloudflare to your browser. No ads, no selling, no AI</dd><dt>What we keep</dt><dd>Your connection, history and answers stay in this browser until you disconnect. The connection is encrypted</dd></dl>${btns('Got it')}`, { y: shut });
+const privacy = () => sheet(`<h3>Privacy, in plain words</h3><dl class="pp"><dt>What we use</dt><dd>Your workouts, exercise names, Hevy username and units</dd><dt>What for</dt><dd>Finding where you’re stuck, numbers that look odd, and what changed in your training</dd><dt>Who gets it</dt><dd>Nobody else. It passes from Hevy through our server at Cloudflare to your browser. No ads, no selling, no AI</dd><dt>What we keep</dt><dd>Your connection, history and answers stay in this browser until you disconnect. The connection is encrypted</dd><dt>Set-ups</dt><dd>A link holds the one workout you pick. It never reaches our server, but anyone with the link can open it</dd></dl>${btns('Got it')}`, { y: shut });
 
 async function load(next) {
   const my = ++seen, stop = new AbortController(), roles = [['legpress', 'annoyed', 'Leg Press is checking if you’re stuck'], ['bench', 'hurt', 'Bench is counting the days since your last date'], ['dumbbell', 'over', 'Dumbbell is checking for extra zeros']];
@@ -474,6 +531,7 @@ const OOPS = {
   error: [['bike', 'nostalgic'], 'Hevy isn’t answering', 'It’s them, not you. Nothing in your log changed. Give it a minute and try again.', 'Try again', null],
   setup: [['box', 'nostalgic'], 'We’re not ready yet', 'This one’s on us, not on Hevy. The app is missing a setting, so nobody can connect right now. You can look around with sample data.', 'Try again', 'connect'],
   ended: [['band', 'nostalgic'], 'We lost touch', 'Hevy says we’re not connected any more. Connect again and we’ll pick up where we left off.', 'Connect with Hevy', 'connect'],
+  badlink: [['bag', 'nostalgic'], 'This link lost its workout', 'Part of it is missing or changed on the way. Ask your friend to send it again.', 'See the first page', 'home'],
   scope: [['box', 'nostalgic'], 'We can’t see your workouts', 'Hevy connected us, but without permission to read your workouts. Connect again and allow it.', 'Connect again', 'connect']
 };
 function oops(k) {
@@ -482,10 +540,10 @@ function oops(k) {
 }
 
 // ---------- moving around
-const FLOW = { 'meet-1': () => meet(0), 'meet-2': () => meet(1), 'meet-3': () => meet(2), connect, load: () => load(), no: () => oops('no'), error: () => oops('error'), setup: () => oops('setup'), ended: () => oops('ended'), scope: () => oops('scope') };
+const FLOW = { 'meet-1': () => meet(0), 'meet-2': () => meet(1), 'meet-3': () => meet(2), connect, load: () => load(), no: () => oops('no'), error: () => oops('error'), setup: () => oops('setup'), ended: () => oops('ended'), scope: () => oops('scope'), badlink: () => oops('badlink') };
 const RESULT = { found, few, clean };
 $('trio').innerHTML = Object.entries(G).map(([k, v]) => `<button data-go="${k}"><span class="pt">${area(k, 120)}</span><b>${v.n}</b><span>${v.land}</span></button>`).join('');
-$('hello').onclick = e => { const b = e.target.closest('[data-go]'); if (!b) return; if (G[b.dataset.go] && !real()) useSample(); location.hash = me.connected && b.dataset.go === 'meet-1' ? 'still' : b.dataset.go; };
+$('hello').onclick = e => { const b = e.target.closest('[data-go]'); if (!b) return; if (G[b.dataset.go] && !real() && !(guest() && b.dataset.go === 'set')) useSample(); location.hash = me.connected && b.dataset.go === 'meet-1' ? 'still' : b.dataset.go; };
 let deep = false, lastSync = 0;
 $('back').onclick = () => { if (deep) window.history.back(); else history_('#' + tab); };
 
@@ -494,6 +552,7 @@ function flowScreen(f) { show('flow'); cur = null; run++; f(); }
 function route() {
   shut(); hideToast(); seen++;
   let h = location.hash.slice(1);
+  if (h.startsWith('setup=')) return arrive(h.slice(6));
   try { h = decodeURIComponent(h); } catch { h = ''; }
   if (FLOW[h]) return flowScreen(FLOW[h]);
   if (!h || h === 'home') { show('hello'); cur = null; run++; return; }
@@ -524,6 +583,7 @@ async function begin() {
   const wants = remember.get('ex-mode'), h = me.connected && saved(me.id);
   if (me.connected && wants !== 'sample' && h) useHistory(h);
   else if (wants === 'sample') useSample();
+  else if (wants === 'guest' && arrived().length) useGuest();
   if (me.connected) document.querySelectorAll('[data-go="meet-1"]').forEach(b => { b.textContent = 'Open your chats'; });
   if (!location.hash && real()) window.history.replaceState(null, '', '#still');
   addEventListener('hashchange', route);
