@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { analyse, RULES } from '../public/js/rules.js';
 import { compact } from '../public/js/hevy.js';
-import { exChat, stillChat, rutChat, trainingChat } from '../public/js/copy.js';
+import { exChat, oddChat, rutChat, trainingChat, changeChat } from '../public/js/copy.js';
 import { inUnit, lighter } from '../public/js/format.js';
 import { lifter } from './fake-hevy.js';
 
@@ -19,7 +19,7 @@ const run = (...a) => analyse(log(...a), NOW), times = (n, s) => Array.from({ le
 test('an extra zero is flagged with the right guess', () => {
   const [f] = run([...times(6, [[18, 10]]), [[18, 10], [180, 10], [18, 9]]]).still;
   assert.deepEqual([f.kind, f.bad, f.was, f.best], ['zero', [1], 18, [18, 10]]);
-  assert.match(stillChat(f, 'kg').q0, /18 kg, I added a zero/);
+  assert.match(oddChat(f, 'kg').q0, /18 kg, I added a zero/);
 });
 test('pounds typed as kilograms are recognised', () => assert.equal(run([...times(6, [[60, 8]]), [[132, 8]]]).still[0].kind, 'pounds'));
 test('a heavy double and a small dumbbell jump are not typos', () => {
@@ -31,11 +31,8 @@ test('odd numbers need five earlier sessions, and an old one does not hide the n
   const f = run([...times(6, [[18, 10]]), [[180, 10]], [[18, 10]], [[180, 10]]]).still[0];
   assert.equal(f.workout, 'w8');
 });
-test('blank reps and weights are found, stored as empty or zero', () => {
-  for (const v of [null, 0]) {
-    assert.deepEqual([run([[[120, 10]], [[120, v], [120, 9]]]).still[0]].map(f => [f.field, f.bad, f.was]), [['reps', [0], 10]]);
-    assert.deepEqual([run([[[45, 10]], [[v, 10]]]).still[0]].map(f => [f.field, f.bad, f.was]), [['kg', [0], 45]]);
-  }
+test('an empty weight or rep is never mentioned', () => {
+  for (const v of [null, 0]) for (const s of [[v, 10], [50, v]]) assert.equal(run([...times(6, [[50, 10]]), [s, [50, 9]]]).still.length, 0);
 });
 test('bodyweight, warm-ups and timed exercises stay quiet', () => {
   assert.equal(run(times(5, [[null, 10]]), 'reps_only').still.length, 0);
@@ -43,7 +40,6 @@ test('bodyweight, warm-ups and timed exercises stay quiet', () => {
   assert.equal(run(times(5, [['warmup', null, null], [50, 10]])).still.length, 0);
   assert.equal(run(times(5, [[null, null]]), 'distance_duration').still.length, 0);
 });
-test('blanks older than 90 days are left alone', () => assert.equal(run([[[50, 10]], [[50, null]], ...times(50, [[50, 10]])]).still.filter(f => f.kind === 'blank').length, 0));
 test('an ex needs 10 trainings and three times its usual gap', () => {
   assert.equal(run([...times(3, [[50, 8]]), ...times(9, null)]).exes.length, 0);
   assert.equal(run([...times(3, [[50, 8]]), ...times(10, null)]).exes.length, 1);
@@ -58,10 +54,10 @@ test('every message from a full history reads properly in both units', () => {
   const names = {}, workouts = lifter({ now: NOW }).map(w => compact(w, names));
   for (const templates of [{}, { BENCH: ['weight_reps', 'barbell', 'chest'], RUN: ['distance_duration', 'none', 'cardio'] }]) {
     const r = analyse({ workouts, names, templates }, NOW);
-    assert.deepEqual(r.still.map(f => f.t || f.kind), ['PRESS', 'CURL', 'training', 'training']);
+    assert.deepEqual(r.still.map(f => f.t || f.kind), ['CURL', 'training', 'training']);
     assert.deepEqual(r.exes.map(f => f.t).sort(), ['CALF', 'MINE', 'RDL', 'RUN', 'SPLIT', 'WHEEL']);
-    for (const unit of ['kg', 'lbs']) for (const x of [...r.still.filter(f => f.t).map(f => stillChat(f, unit)), ...r.still.filter(f => !f.t).map(f => trainingChat(f, unit)), ...r.exes.map(f => exChat(f, unit))])
-      assert.doesNotMatch(JSON.stringify([x.open, x.ask, x.q0, x.facts, x.gap, x.back, x.stay].filter(v => v !== undefined)), /undefined|null|NaN|Infinity|\[object/, x.n);
+    for (const unit of ['kg', 'lbs']) for (const x of [...r.still.filter(f => f.t).map(f => oddChat(f, unit)), ...r.still.filter(f => !f.t).map(f => trainingChat(f, unit)), ...r.exes.map(f => exChat(f, unit))])
+      assert.doesNotMatch(JSON.stringify([x.open, x.why, x.tip || x.ways, x.ask, x.q0, x.facts, x.gap, x.back, x.stay].filter(v => v !== undefined)), /undefined|null|NaN|Infinity|\[object/, x.n);
   }
 });
 test('pounds are converted, and an ex comes back lighter', () => {
@@ -121,10 +117,43 @@ test('no more than three stuck exercises speak at once', () => {
   assert.equal(analyse(five, NOW).still.length, RULES.rutMost);
 });
 test('rut messages read properly in both units', () => {
-  const ex = { id: 'x', n: 'Lunge', s: 9 }, ok = x => assert.doesNotMatch(JSON.stringify([x.open, x.hint, x.facts, x.ways, x.fine, x.stay]), /undefined|null|NaN|Infinity|\[object/);
+  const ex = { id: 'x', n: 'Lunge', s: 9 }, ok = x => assert.doesNotMatch(JSON.stringify([x.open, x.hint, x.why, x.facts, x.ways, x.fine, x.stay]), /undefined|null|NaN|Infinity|\[object/);
   for (const unit of ['kg', 'lbs']) {
     ok(rutChat(ruts(many(10, [60, 8]), 'weight_reps', EVERY)[0], unit));
     const [f] = analyse(training(10, () => STILL), NOW).still;
     for (const invite of [ex, undefined]) ok(trainingChat(f, unit, { snoozed: NOW - 31 * DAY }, invite));
+  }
+});
+
+// ---------- the training changed
+// Every third day: A, B, C and D. After `at`, C and D make room for E and F. A follows `lift`.
+const swap = ({ n = 40, at = 24, out = 'CD', into = 'EF', lift = () => 60, skip = () => 0 } = {}) => ({
+  names: { A: 'Bench Press', B: 'Lat Pulldown', C: 'Overhead Press', D: 'Face Pull', E: 'Leg Extension', F: 'Leg Curl' }, templates: Object.fromEntries('ABCDEF'.split('').map(t => [t, ['weight_reps', 'machine', 'chest']])),
+  workouts: Array.from({ length: n }, (_, i) => ({ id: 'w' + i, title: 'Training', start: NOW - ((n - i) * 3 + skip(i)) * DAY, mins: 60, ex: ['A', 'B', ...(i < at ? 'CD' : 'CD'.split('').filter(t => !out.includes(t))), ...(i < at ? '' : into)].map(t => ({ t, s: [['normal', t === 'A' ? lift(i) : 40 + i, 8 + i % 2]] })) }))
+});
+const change = o => analyse(swap(o), NOW).still.find(f => f.kind === 'change');
+test('exercises that swap places are a change, with what happened to the ones who stayed', () => {
+  const f = change();
+  assert.deepEqual([f.left.map(e => e.t).sort(), f.came.map(e => e.t).sort()], [['C', 'D'], ['E', 'F']]);
+  assert.deepEqual(f.kept.map(e => [e.t, e.way]).sort(), [['A', 'same'], ['B', 'up']]);
+  assert.equal(change({ lift: i => i < 24 ? 60 : 50 }).kept.find(e => e.t === 'A').way, 'down');
+  assert.equal(change({ lift: i => i < 24 ? 60 : 62 }).kept.find(e => e.t === 'A').way, 'same', 'within 5%');
+});
+test('one swap, a fresh change or an old one says nothing', () => {
+  assert.equal(change({ out: 'C', into: '' }), undefined);
+  assert.equal(change({ at: 36 }), undefined, 'too fresh');
+  assert.equal(change({ n: 100, at: 24 }), undefined, 'too old');
+  assert.equal(change({ at: 8 }), undefined, 'too little history');
+});
+test('after a long break it says it cannot tell', () => {
+  const f = change({ skip: i => i < 24 ? 40 : 0 });
+  if (f) { assert.equal(f.pause, true); assert.equal(f.kept.length, 0); assert.match(changeChat(f, 'kg').open.join(' '), /can’t tell/); }
+});
+test('change messages read properly, suggest one thing first and never blame the change', () => {
+  const ex = { id: 'ex-C-1', n: 'Overhead Press', s: 24 };
+  for (const unit of ['kg', 'lbs']) for (const lift of [undefined, i => i < 24 ? 60 : 50]) for (const e of [ex, undefined]) for (const parts of [{}, { into: '' }, { out: '' }]) {
+    const f = change({ ...parts, ...(lift && { lift }) }), x = changeChat(f, unit, undefined, e), text = JSON.stringify([x.open, x.hint, x.why, x.facts, x.ways, x.fine, x.stay]);
+    assert.doesNotMatch(text, /undefined|null|NaN|Infinity|\[object|helped|hurt|because/);
+    assert.ok(x.ways.length >= 1);
   }
 });
